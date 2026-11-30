@@ -16,7 +16,7 @@ This repo is **public**. Never commit household data, codes, balances, income fi
 beyond the publishable Supabase key already in `index.html`.
 
 ## Version
-Live: **v4.7.0** (Nov 30, 2026: weekly budget in three groups with one-week catch-up). Bump patch/minor from here unless BC names a version.
+Live: **v4.8.0** (Nov 30, 2026: Reports count allowances and savings; Change in checking; Saved). Bump patch/minor from here unless BC names a version.
 
 ## Standing rules
 1. **Propose or mock before building.** Build only after BC says **"build it and ship it"**.
@@ -95,6 +95,10 @@ Live: **v4.7.0** (Nov 30, 2026: weekly budget in three groups with one-week catc
 - **Reports** (`reportFigures`): income = paychecks + logged income (not fund draws);
   expenses = card spending incl. fund-covered + card bills + checking bills; **not** expenses:
   sinking-fund transfers, card payments, **allowances** (BC's call: transfers). Taxes stay in.
+  v4.8.0 (`renderReportsView`): money out is shown as expenses + **allowances** (personal accounts) +
+  **into savings**, stacked; **Change in checking** = income + drawn from funds − all three (the change over
+  the period, never a balance); **Saved** = into savings − drawn from funds + change in checking. Display only:
+  no records change.
 - Bills respect `billOverrides` skips/amounts and `dismissedEvents` everywhere new code sums them
   (see `_paceBillsByDay`). Monthly `eom` bills fall on the last day of the month.
 
