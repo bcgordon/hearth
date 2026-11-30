@@ -2528,6 +2528,7 @@ document.addEventListener('keydown', function(e) { if (e.key === 'Escape') close
 // ═══ v4.6.4: VERSION HISTORY (Settings › Version history) ══════════════════
 // Newest first. Plain words, no household figures (this file is public).
 var VERSION_HISTORY = [
+  ['v4.8.0', 'Nov 30, 2026', ['Reports count everything that leaves checking: expenses, allowances and money moved into savings. What\u2019s left in checking, and what you really saved, are shown separately.']],
   ['v4.7.0', 'Nov 30, 2026', ['Weekly budget in three groups: Groceries, Eating out, and Fun & shopping. Last week\u2019s leftover or overspend carries into this week only. A week that crosses into a new month counts toward the new month. Medical, Pets, Gas and subscriptions are watched by the month.']],
   ['v4.6.9', 'Nov 26, 2026', ['Fixed: a new checking balance now sticks the first time you press Enter.', 'Low-balance warnings list each date once, with that day\u2019s lowest balance.']],
   ['v4.6.8', 'Nov 26, 2026', ['History\u2019s Register shows card purchases in blue and checking in red.']],
@@ -4442,7 +4443,10 @@ function renderReportsView() {
   if (reportSel === null || reportSel >= P.length) reportSel = P.length - 1;
   var fmt = function(n) { return (n < 0 ? '\u2212' : '') + '$' + Math.abs(Math.round(n)).toLocaleString('en-US'); };
   var W = 340, H = 210, ml = 40, mr = 6, mid = 105, top = 12, bot = 24;
-  var max = Math.max.apply(null, P.map(function(p) { return Math.max(p.fig.inc, p.fig.exp, 1); })) * 1.05;
+  // v4.8.0: money out = expenses + allowances (personal accounts) + into savings; the line is what's left in checking
+  var outOf = function(f) { return f.exp + f.allowances + f.toFunds; };
+  var leftOf = function(f) { return f.inc + f.fromFunds - outOf(f); };
+  var max = Math.max.apply(null, P.map(function(p) { return Math.max(p.fig.inc + p.fig.fromFunds, outOf(p.fig), 1); })) * 1.05;
   var sc = function(v) { return v / max * (mid - top); };
   var bw = (W - ml - mr) / P.length, x = function(i) { return ml + i * bw + bw / 2; };
   var bar = Math.min(26, bw * 0.62);
@@ -4457,20 +4461,24 @@ function renderReportsView() {
     var on = i === reportSel, op = on ? 1 : 0.55;
     svg += '<g style="cursor:pointer" onclick="reportSel=' + i + ';reportOpen=\'\';renderReportsView()"><rect x="' + (x(i) - bw / 2) + '" y="' + top + '" width="' + bw + '" height="' + (H - top - bot) + '" fill="transparent"/>';
     svg += '<rect x="' + (x(i) - bar / 2) + '" y="' + (mid - sc(p.fig.inc)) + '" width="' + bar + '" height="' + Math.max(1, sc(p.fig.inc) - 1) + '" rx="4" fill="var(--grass)" opacity="' + op + '"/>';
-    svg += '<rect x="' + (x(i) - bar / 2) + '" y="' + (mid + 1) + '" width="' + bar + '" height="' + Math.max(1, sc(p.fig.exp) - 1) + '" rx="4" fill="var(--coral)" opacity="' + op + '"/>';
+    var y0 = mid + 1;
+    [[p.fig.exp, 'var(--coral)'], [p.fig.allowances, 'var(--sun)'], [p.fig.toFunds, 'var(--sky)']].forEach(function(seg) {
+      if (!(seg[0] > 0)) return; var h = Math.max(1, sc(seg[0]) - 1);
+      svg += '<rect x="' + (x(i) - bar / 2) + '" y="' + y0 + '" width="' + bar + '" height="' + h + '" rx="3" fill="' + seg[1] + '" opacity="' + op + '"/>'; y0 += h + 1;
+    });
     svg += '<text x="' + x(i) + '" y="' + (H - 6) + '" text-anchor="middle" style="font-size:11px;fill:' + (on ? 'var(--text);font-weight:700' : 'var(--text-3)') + '">' + p.label + '</text></g>';
   });
-  var line = ''; P.forEach(function(p, i) { line += (i ? 'L' : 'M') + x(i) + ' ' + (mid - sc(p.fig.inc - p.fig.exp)); });
+  var line = ''; P.forEach(function(p, i) { line += (i ? 'L' : 'M') + x(i) + ' ' + (mid - sc(leftOf(p.fig))); });
   svg += '<path d="' + line + '" fill="none" stroke="var(--text)" stroke-width="2" pointer-events="none"/>';
-  P.forEach(function(p, i) { svg += '<circle cx="' + x(i) + '" cy="' + (mid - sc(p.fig.inc - p.fig.exp)) + '" r="' + (i === reportSel ? 4.5 : 3) + '" fill="var(--text)" stroke="var(--surface)" stroke-width="2" pointer-events="none"/>'; });
+  P.forEach(function(p, i) { svg += '<circle cx="' + x(i) + '" cy="' + (mid - sc(leftOf(p.fig))) + '" r="' + (i === reportSel ? 4.5 : 3) + '" fill="var(--text)" stroke="var(--surface)" stroke-width="2" pointer-events="none"/>'; });
   svg += '</svg>';
 
-  var p = P[reportSel], f = p.fig, kept = f.inc - f.exp;
+  var p = P[reportSel], f = p.fig, left = leftOf(f), saved = f.toFunds - f.fromFunds + left;
   var dot = function(c) { return '<span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:' + c + ';margin-right:8px"></span>'; };
   var row = function(label, val, color) { return '<div style="display:flex;justify-content:space-between;align-items:baseline;padding:9px 0;border-bottom:1px solid var(--border);font-size:16px"><span>' + label + '</span><b style="font-size:18px;font-variant-numeric:tabular-nums;color:' + color + '">' + val + '</b></div>'; };
   var html = '<div style="display:flex;gap:8px;margin-bottom:12px"><button class="pill' + (reportMode === 'm' ? ' sel-e' : '') + '" style="padding:10px 16px" onclick="setReportMode(\'m\')">Months</button><button class="pill' + (reportMode === 'q' ? ' sel-e' : '') + '" style="padding:10px 16px" onclick="setReportMode(\'q\')">Quarters</button></div>';
   html += '<div class="card" style="margin-bottom:12px;display:flex;flex-direction:column;gap:8px"><div class="section-head" style="margin:0">Money in and out</div>' + svg;
-  html += '<div style="display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--text-3)"><span>' + dot('var(--grass)') + 'Income</span><span>' + dot('var(--coral)') + 'Expenses</span><span>' + dot('var(--text)') + 'Kept</span></div></div>';
+  html += '<div style="display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--text-3)"><span>' + dot('var(--grass)') + 'Income</span><span>' + dot('var(--coral)') + 'Expenses</span><span>' + dot('var(--sun)') + 'Allowances</span><span>' + dot('var(--sky)') + 'Into savings</span><span>' + dot('var(--text)') + 'Left in checking</span></div></div>';
   html += '<div class="card" style="margin-bottom:12px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><span class="section-head" style="margin:0">' + p.title + '</span><span style="font-size:13px;color:var(--text-3)">' + p.range + '</span></div>';
   var openRow = function(key, label, val, color) { return '<div onclick="reportOpen=reportOpen===\'' + key + '\'?\'\':\'' + key + '\';renderReportsView()" style="cursor:pointer">' + row(label + ' <span style="color:var(--text-3)">' + (reportOpen === key ? '\u25be' : '\u203a') + '</span>', val, color) + '</div>'; };
   var itemList = function(items) { return '<div style="font-size:14px;color:var(--text-2);padding:4px 0 8px 18px;display:flex;flex-direction:column;gap:4px">' + items.map(function(it) { return '<div style="display:flex;justify-content:space-between;gap:10px"><span>' + it[0] + '</span><span style="font-variant-numeric:tabular-nums;white-space:nowrap">' + fmt(it[1]) + '</span></div>'; }).join('') + '</div>'; };
@@ -4486,9 +4494,12 @@ function renderReportsView() {
     exItems.sort(function(a, b) { return b[1] - a[1]; });
     html += itemList(exItems);
   }
-  html += row(dot('var(--text)') + 'Kept', fmt(kept), kept < 0 ? 'var(--red)' : 'var(--text)');
-  html += '<div style="font-size:13px;color:var(--text-3);margin-top:8px;line-height:1.45">' + (p.cur ? 'Still to come this ' + (reportMode === 'm' ? 'month' : 'quarter') + ': the rest of the paychecks and bills. ' : '') +
-    'Transfers, not counted above: into sinking funds ' + fmt(f.toFunds) + ' · drawn from funds ' + fmt(f.fromFunds) + ' · allowances ' + fmt(f.allowances) + '.</div>';
+  html += row(dot('var(--sun)') + 'Allowances <span style="font-size:13px;color:var(--text-3)">personal accounts</span>', fmt(f.allowances), 'var(--sun-dim)');
+  html += row(dot('var(--sky)') + 'Into savings <span style="font-size:13px;color:var(--text-3)">sinking funds</span>', fmt(f.toFunds), 'var(--sky-dim)');
+  if (f.fromFunds > 0.5) html += row('<span style="padding-left:17px">Drawn back from savings</span>', '+' + fmt(f.fromFunds), 'var(--sky-dim)');
+  html += row(dot('var(--text)') + '<b>Left in checking</b>', fmt(left), left < 0 ? 'var(--red)' : 'var(--text)');
+  html += '<div style="margin-top:10px;padding:10px 12px;border-radius:8px;background:var(--surface2);display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:15px"><span>Saved this ' + (reportMode === 'm' ? 'month' : 'quarter') + ' <span style="font-size:12px;color:var(--text-3)">into savings + left in checking</span></span><b style="font-size:18px;font-variant-numeric:tabular-nums;color:' + (saved < 0 ? 'var(--red)' : 'var(--grass-dim)') + '">' + fmt(saved) + '</b></div>';
+  html += '<div style="font-size:13px;color:var(--text-3);margin-top:8px;line-height:1.45">' + (p.cur ? 'Still to come this ' + (reportMode === 'm' ? 'month' : 'quarter') + ': the rest of the paychecks and bills. ' : '') + 'Card payments aren\u2019t counted: the card spending inside them is already in Expenses.</div>';
   html += '</div>';
   var ents = Object.keys(f.cats).map(function(k) { return [k, f.cats[k]]; }).filter(function(e) { return e[1] > 0.5; }).sort(function(a, b) { return b[1] - a[1]; });
   var mx = ents.length ? ents[0][1] : 1;
@@ -6111,7 +6122,7 @@ async function refreshBalance() {
 
 // Current billing cycle: March 13 – April 11 (will be configurable later)
 // ── APP VERSION ─────────────────────────────────────────────────────────────
-var APP_VERSION = 'v4.7.0';
+var APP_VERSION = 'v4.8.0';
 
 // ── QUOTE OF THE DAY ─────────────────────────────────────────────────────────
 var DAILY_QUOTES = [
