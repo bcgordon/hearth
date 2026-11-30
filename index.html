@@ -939,7 +939,7 @@ body.demo #ipad-sidebar { height: calc(100vh - 36px); }
 
 <!-- Weeks in the month (v4.1.0) -->
 <div class="card" style="margin-bottom:12px;display:flex;flex-direction:column;gap:10px">
-  <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><span class="section-head" style="margin:0" id="wks-title">Weeks this month</span><span style="font-size:12px;color:var(--text-3)">catch-up targets</span></div>
+  <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><span class="section-head" style="margin:0" id="wks-title">Weeks this month</span><span style="font-size:12px;color:var(--text-3)">last week carries over</span></div>
   <div class="wks-grid" id="wks-grid"></div>
 </div>
 
@@ -2528,6 +2528,7 @@ document.addEventListener('keydown', function(e) { if (e.key === 'Escape') close
 // ═══ v4.6.4: VERSION HISTORY (Settings › Version history) ══════════════════
 // Newest first. Plain words, no household figures (this file is public).
 var VERSION_HISTORY = [
+  ['v4.7.0', 'Nov 30, 2026', ['Weekly budget in three groups: Groceries, Eating out, and Fun & shopping. Last week\u2019s leftover or overspend carries into this week only. A week that crosses into a new month counts toward the new month. Medical, Pets, Gas and subscriptions are watched by the month.']],
   ['v4.6.9', 'Nov 26, 2026', ['Fixed: a new checking balance now sticks the first time you press Enter.', 'Low-balance warnings list each date once, with that day\u2019s lowest balance.']],
   ['v4.6.8', 'Nov 26, 2026', ['History\u2019s Register shows card purchases in blue and checking in red.']],
   ['v4.6.7', 'Nov 26, 2026', ['Calm gets a soft fire crackle (\ud83d\udd08 to mute), a timer (1, 3 or 5 minutes) with three soft chimes when it ends, and \u201cToss a worry\u201d into the fire. The flame shrinks as you breathe in and grows as you breathe out, and the piggy bank breathes too, drawing little clouds in on the breathe in and puffing them out on the breathe out. The screen stays awake while Calm is open.']],
@@ -3649,31 +3650,64 @@ function _weekTarget(ws, cat, clipFrom, clipTo) {
   }
   return target;
 }
+// ═══ v4.7.0 WEEKLY GROUPS ═══════════════════════════════════════════════════
+// Weekly spending is tracked in three groups. Everything else is watched by the month.
+// A week belongs to the month its Sunday falls in (Nov 30–Dec 6 is December's first week).
+// Each group's weekly amount: a fixed amount from record.config.weeklyBudgets[id] when set
+// (Groceries), otherwise its categories' monthly budgets for that month × 12 ÷ 52.
+// Catch-up is one week only: last week's under/over moves this week's amount, nothing older.
+var WEEK_GROUPS = [
+  { id: 'groceries', name: 'Groceries', cats: ['Groceries'] },
+  { id: 'eatout', name: 'Eating out', cats: ['Meals', 'Coffee & treats'] },
+  { id: 'fun', name: 'Fun & shopping', cats: ['Shopping', 'Entertainment', 'Wine & spirits', 'Personal & gifts'] }
+];
+var WEEK_MONTHLY = ['Medical', 'Pets', 'Gas & transit', 'House Subscriptions', 'Digital Subscriptions'];
+function _weekMonth(ws) { var e = new Date(ws.getFullYear(), ws.getMonth(), ws.getDate() + 6); return { y: e.getFullYear(), m: e.getMonth() }; }
+function _weekEnd(ws) { return new Date(ws.getFullYear(), ws.getMonth(), ws.getDate() + 6); }
+function _groupBase(g, ws) {
+  var wb = record && record.config && record.config.weeklyBudgets;
+  if (wb && wb[g.id] > 0) return wb[g.id];
+  var mm = _weekMonth(ws);
+  return g.cats.reduce(function(t, c) { return t + (getMonthCatBudget(c, mm.y, mm.m) || 0); }, 0) * 12 / 52;
+}
+function _groupSpent(g, from, to) { return g.cats.reduce(function(t, c) { return t + _everydayBetween(from, to, c); }, 0); }
+function _groupWeek(g, ws) {
+  var prev = new Date(ws.getFullYear(), ws.getMonth(), ws.getDate() - 7);
+  var base = _groupBase(g, ws), carry = _groupBase(g, prev) - _groupSpent(g, prev, _weekEnd(prev));
+  return { base: base, carry: carry, target: Math.max(0, base + carry) };
+}
+function _weekTotals(ws, upto) {
+  var end = upto || _weekEnd(ws), out = { target: 0, spent: 0, groups: [] };
+  WEEK_GROUPS.forEach(function(g) { var w = _groupWeek(g, ws), sp = _groupSpent(g, ws, end); out.target += w.target; out.spent += sp; out.groups.push({ g: g, base: w.base, carry: w.carry, target: w.target, spent: sp }); });
+  return out;
+}
+function _weekGroupDay(d) { return WEEK_GROUPS.reduce(function(t, g) { return t + _groupSpent(g, d, d); }, 0); }
 function renderWeekly() {
   if (!document.getElementById('wk-card') || !record) return;
   var fmt = function(n) { return '$' + Math.round(n).toLocaleString('en-US'); };
   var mnS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  var MN = ['January','February','March','April','May','June','July','August','September','October','November','December'];
   var now = new Date(), today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  var ws = _weekStart(today), we = new Date(ws.getFullYear(), ws.getMonth(), ws.getDate() + 6);
+  var ws = _weekStart(today), we = _weekEnd(ws), mm = _weekMonth(ws);
   var dayIdx = Math.round((today - ws) / 86400000), frac = (dayIdx + 1) / 7;
-  var target = _weekTarget(ws);
+  var tot = _weekTotals(ws, today), target = tot.target;
   var daily = [];
-  for (var i = 0; i < 7; i++) { var d = new Date(ws.getFullYear(), ws.getMonth(), ws.getDate() + i); daily.push(i <= dayIdx ? _everydayBetween(d, d) : null); }
-  var spent = daily.reduce(function(t, v) { return t + (v || 0); }, 0);
+  for (var i = 0; i < 7; i++) { var d = new Date(ws.getFullYear(), ws.getMonth(), ws.getDate() + i); daily.push(i <= dayIdx ? _weekGroupDay(d) : null); }
+  var spent = tot.spent;
   var status = _paceStatus(spent, target, frac);
   var labels = { ok: 'On track', ahead: 'Ahead of pace', over: 'Over' };
-  var rng = function(a, b) { return mnS[a.getMonth()] + ' ' + a.getDate() + '\u2013' + (a.getMonth() === b.getMonth() ? '' : mnS[b.getMonth()] + ' ') + b.getDate(); };
-  document.getElementById('wk-title').textContent = 'This week \u00b7 ' + rng(ws, we);
+  var rng = function(a, b) { return mnS[a.getMonth()] + ' ' + a.getDate() + '–' + (a.getMonth() === b.getMonth() ? '' : mnS[b.getMonth()] + ' ') + b.getDate(); };
+  // which week of its month this is (weeks belong to the month their Sunday is in)
+  var wn = 1; for (var w0 = _weekStart(new Date(mm.y, mm.m, 1)); w0 < ws; w0 = new Date(w0.getFullYear(), w0.getMonth(), w0.getDate() + 7)) wn++;
+  document.getElementById('wk-title').textContent = 'This week · ' + rng(ws, we) + ' · ' + MN[mm.m] + ' week ' + wn;
   var pill = document.getElementById('wk-pill'); pill.className = 'pace-pill ' + status; pill.textContent = labels[status];
   document.getElementById('wk-spent').textContent = fmt(spent);
   document.getElementById('wk-target').textContent = 'of ' + fmt(target);
   document.getElementById('wk-day').textContent = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][dayIdx] + ', day ' + (dayIdx + 1) + ' of 7';
   var left = target - spent, daysLeft = 7 - dayIdx;
-  var sent;
-  if (target < 1) sent = 'The month\u2019s target is already used up, so this week\u2019s catch-up target is <b>$0</b>.';
-  else if (left < 0) sent = '<b>' + fmt(-left) + ' over</b> this week' + (daysLeft > 1 ? ', with ' + daysLeft + ' days left.' : '.');
-  else sent = '<b>' + fmt(left) + ' left</b> for ' + (daysLeft === 1 ? 'today' : daysLeft + ' days') + (daysLeft > 1 ? ', about <b>' + fmt(left / daysLeft) + ' a day</b>.' : '.');
-  document.getElementById('wk-sentence').innerHTML = sent;
+  var sent = left < 0 ? '<b>' + fmt(-left) + ' over</b> this week' + (daysLeft > 1 ? ', with ' + daysLeft + ' days left.' : '.')
+    : '<b>' + fmt(left) + ' left</b> for ' + (daysLeft === 1 ? 'today' : daysLeft + ' days') + (daysLeft > 1 ? ', about <b>' + fmt(left / daysLeft) + ' a day</b>.' : '.');
+  document.getElementById('wk-sentence').innerHTML = sent + ' <span style="font-size:12px;color:var(--text-3)">Groceries, eating out, fun &amp; shopping.</span>';
   // day bars
   var avg = target / 7, perDayLeft = daysLeft > 0 ? Math.max(0, left) / daysLeft : 0;
   var max = Math.max(avg * 1.6, Math.max.apply(null, daily.map(function(v) { return v || 0; })), 1), H = 78;
@@ -3685,45 +3719,41 @@ function renderWeekly() {
   });
   if (avg > 0) html += '<div class="wk-avg" style="bottom:' + (avg / max * H + 18) + 'px"><span>' + fmt(avg) + '/day</span></div>';
   document.getElementById('wk-days').innerHTML = html;
-  // category weekly limits
-  var rows = [];
-  BUDGET_CATEGORIES.forEach(function(c) {
-    if (!c.budget || WEEK_EXCLUDE[c.name]) return;
-    var lim = _weekTarget(ws, c.name), sp = _everydayBetween(ws, today, c.name);
-    var st = _paceStatus(sp, lim, frac);
-    if (lim < 1 && sp <= 0) st = 'ok';
-    rows.push({ name: c.name, spent: sp, lim: lim, status: st, rank: { over: 3, ahead: 2, ok: 1 }[st] });
-  });
-  rows.sort(function(a, b) { return b.rank - a.rank || (b.spent / Math.max(b.lim, 1)) - (a.spent / Math.max(a.lim, 1)); });
-  var colors = { ok: 'var(--grass)', ahead: 'var(--sun)', over: 'var(--red)' };
-  var shown = wkShowAll ? rows : rows.slice(0, 4), box = document.getElementById('wk-cats');
+  // the three weekly groups
+  var colors = { ok: 'var(--grass)', ahead: 'var(--sun)', over: 'var(--red)' }, box = document.getElementById('wk-cats');
   box.innerHTML = '';
-  shown.forEach(function(r) {
-    var diff = r.spent - r.lim, tag = r.lim > 0 && Math.abs(diff) < 1 ? 'At limit' : diff >= 1 ? fmt(diff) + ' over' : fmt(Math.max(0, -diff)) + ' left';
+  tot.groups.forEach(function(r) {
+    var st = _paceStatus(r.spent, r.target, frac); if (r.target < 1 && r.spent <= 0) st = 'ok';
+    var diff = r.spent - r.target, tag = r.target > 0 && Math.abs(diff) < 1 ? 'At limit' : diff >= 1 ? fmt(diff) + ' over' : fmt(Math.max(0, -diff)) + ' left';
+    var carry = Math.abs(r.carry) < 1 ? 'Nothing carried from last week' : r.carry > 0 ? '+' + fmt(r.carry) + ' left over from last week' : '−' + fmt(-r.carry) + ' over last week';
     var div = document.createElement('div'); div.className = 'pace-cat';
-    div.onclick = function() { showCategoryRegister(r.name); };
-    div.innerHTML = '<div class="pace-cat-row"><span>' + r.name + ' <span class="pace-pill ' + r.status + '" style="font-size:11px;padding:2px 8px;margin-left:4px">' + tag + '</span></span><span class="pace-cat-amt">' + fmt(r.spent) + ' / ' + fmt(r.lim) + '</span></div>' +
-      '<div class="pace-track"><div class="pace-fill" style="width:' + (r.lim > 0 ? Math.min(100, r.spent / r.lim * 100) : (r.spent > 0 ? 100 : 0)) + '%;background:' + colors[r.status] + '"></div><div class="pace-tick" style="left:' + (frac * 100) + '%"></div></div>';
+    div.onclick = function() { showCategoryRegister(r.g.cats[0]); };
+    div.innerHTML = '<div class="pace-cat-row"><span>' + r.g.name + ' <span class="pace-pill ' + st + '" style="font-size:11px;padding:2px 8px;margin-left:4px">' + tag + '</span></span><span class="pace-cat-amt">' + fmt(r.spent) + ' / ' + fmt(r.target) + '</span></div>' +
+      '<div class="pace-track"><div class="pace-fill" style="width:' + (r.target > 0 ? Math.min(100, r.spent / r.target * 100) : (r.spent > 0 ? 100 : 0)) + '%;background:' + colors[st] + '"></div><div class="pace-tick" style="left:' + (frac * 100) + '%"></div></div>' +
+      '<div style="font-size:12px;color:var(--text-3);margin-top:3px">' + fmt(r.base) + ' a week · ' + carry + (r.g.cats.length > 1 ? ' · ' + r.g.cats.join(', ') : '') + '</div>';
     box.appendChild(div);
   });
+  // watched by the month
+  var mStart = new Date(mm.y, mm.m, 1), monthly = WEEK_MONTHLY.map(function(c) {
+    var b = getMonthCatBudget(c, mm.y, mm.m) || 0, sp = _everydayBetween(mStart, today < mStart ? mStart : today, c);
+    return '<span style="white-space:nowrap">' + c + ' <b style="color:' + (sp > b + 1 ? 'var(--red)' : 'var(--text-2)') + '">' + fmt(sp) + '</b>/' + fmt(b) + '</span>';
+  });
   var more = document.getElementById('wk-more');
-  more.style.display = rows.length > 4 ? '' : 'none';
-  more.textContent = wkShowAll ? 'Show fewer' : 'Show all ' + rows.length + ' weekly limits';
-  // weeks in the month
-  var mStart = new Date(today.getFullYear(), today.getMonth(), 1), mEnd = new Date(today.getFullYear(), today.getMonth() + 1, 0);
-  document.getElementById('wks-title').textContent = 'Weeks in ' + ['January','February','March','April','May','June','July','August','September','October','November','December'][today.getMonth()];
-  var tiles = '';
-  for (var w = _weekStart(mStart); w <= mEnd; w = new Date(w.getFullYear(), w.getMonth(), w.getDate() + 7)) {
-    var wEnd = new Date(w.getFullYear(), w.getMonth(), w.getDate() + 6);
-    if (w > today) break;
-    var cur = w.getTime() === ws.getTime();
-    var cFrom = w < mStart ? mStart : w, cTo = wEnd > mEnd ? mEnd : wEnd;
-    var t = _weekTarget(w, undefined, mStart, mEnd), sp2 = _everydayBetween(cFrom, cur ? (today < cTo ? today : cTo) : cTo);
-    var d2 = sp2 - t, cls, txt;
-    if (cur) { cls = 'var(--sky-dim)'; txt = 'so far'; }
+  more.style.display = 'none';
+  var mbox = document.getElementById('wk-monthly');
+  if (!mbox) { mbox = document.createElement('div'); mbox.id = 'wk-monthly'; mbox.style.cssText = 'font-size:13px;color:var(--text-3);line-height:1.7;border-top:1px dashed var(--border);padding-top:8px'; box.parentNode.insertBefore(mbox, more); }
+  mbox.innerHTML = '<span style="letter-spacing:.12em;text-transform:uppercase;font-size:11px">Watched by the month · ' + MN[mm.m] + '</span><br>' + monthly.join(' · ');
+  // weeks in the month (weeks whose Sunday falls in it)
+  document.getElementById('wks-title').textContent = 'Weeks in ' + MN[mm.m];
+  var tiles = '', mEnd = new Date(mm.y, mm.m + 1, 0);
+  for (var w = _weekStart(mStart); _weekEnd(w) <= mEnd; w = new Date(w.getFullYear(), w.getMonth(), w.getDate() + 7)) {
+    var cur = w.getTime() === ws.getTime(), fut = w > today;
+    var t2 = _weekTotals(w, cur ? today : _weekEnd(w)), sp2 = fut ? 0 : t2.spent, d2 = sp2 - t2.target, cls, txt;
+    if (fut) { cls = 'var(--text-3)'; txt = 'ahead'; }
+    else if (cur) { cls = 'var(--sky-dim)'; txt = 'so far'; }
     else if (d2 <= 0) { cls = 'var(--grass-dim)'; txt = fmt(-d2) + ' under'; }
-    else { cls = d2 > t * 0.25 ? 'var(--red)' : 'var(--sun-dim)'; txt = '+' + fmt(d2); }
-    tiles += '<div class="wks-tile' + (cur ? ' cur' : '') + '"><span class="d">' + (cFrom.getTime() === cTo.getTime() ? mnS[cFrom.getMonth()] + ' ' + cFrom.getDate() : rng(cFrom, cTo)) + '</span><span class="t">' + fmt(sp2) + '</span><span class="s" style="color:' + cls + '">' + txt + '</span><span class="d">of ' + fmt(t) + '</span></div>';
+    else { cls = d2 > t2.target * 0.25 ? 'var(--red)' : 'var(--sun-dim)'; txt = '+' + fmt(d2); }
+    tiles += '<div class="wks-tile' + (cur ? ' cur' : '') + '"' + (fut ? ' style="opacity:.55"' : '') + '><span class="d">' + rng(w, _weekEnd(w)) + '</span><span class="t">' + (fut ? '—' : fmt(sp2)) + '</span><span class="s" style="color:' + cls + '">' + txt + '</span><span class="d">of ' + fmt(fut ? WEEK_GROUPS.reduce(function(t, g) { return t + _groupBase(g, w); }, 0) : t2.target) + '</span></div>';
   }
   document.getElementById('wks-grid').innerHTML = tiles;
 }
@@ -6081,7 +6111,7 @@ async function refreshBalance() {
 
 // Current billing cycle: March 13 – April 11 (will be configurable later)
 // ── APP VERSION ─────────────────────────────────────────────────────────────
-var APP_VERSION = 'v4.6.9';
+var APP_VERSION = 'v4.7.0';
 
 // ── QUOTE OF THE DAY ─────────────────────────────────────────────────────────
 var DAILY_QUOTES = [
@@ -7417,8 +7447,8 @@ function renderSidebarGlance() {
   var bar = function(v, t, st) { var w = t > 0 ? Math.min(100, v / t * 100) : (v > 0 ? 100 : 0); return '<div class="pace-track" style="height:6px;margin-top:6px"><div class="pace-fill" style="width:' + w + '%;background:' + colors[st] + '"></div><div class="pace-tick" style="left:' + (frac * 100) + '%"></div></div>'; };
   var rows = [];
   // this week
-  var ws = _weekStart(today), wt = _weekTarget(ws), wsp = _everydayBetween(ws, today), wst = _paceStatus(wsp, wt, (Math.round((today - ws) / 86400000) + 1) / 7);
-  rows.push(['screen-main', 'This week', fmt(wsp) + ' <small>of ' + fmt(wt) + '</small>', pill(wst, labels[wst]), wt < 1 ? 'Month’s target used up' : fmt(Math.max(0, wt - wsp)) + ' left this week']);
+  var ws = _weekStart(today), _wt = _weekTotals(ws, today), wt = _wt.target, wsp = _wt.spent, wst = _paceStatus(wsp, wt, (Math.round((today - ws) / 86400000) + 1) / 7);
+  rows.push(['screen-main', 'This week', fmt(wsp) + ' <small>of ' + fmt(wt) + '</small>', pill(wst, labels[wst]), wsp > wt ? fmt(wsp - wt) + ' over this week' : fmt(wt - wsp) + ' left this week']);
   // this month
   var T = monthTarget(y, m), cum = _paceCumulative(y, m, day), sp = cum.length ? cum[cum.length - 1] : 0, mst = _paceStatus(sp, T, frac);
   rows.push(['screen-main', MN[m], fmt(sp) + ' <small>of ' + fmt(T) + '</small>', pill(mst, mst === 'over' ? fmt(sp - T) + ' over' : labels[mst]) , '', bar(sp, Math.max(T, sp), mst)]);
