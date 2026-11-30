@@ -16,7 +16,7 @@ This repo is **public**. Never commit household data, codes, balances, income fi
 beyond the publishable Supabase key already in `index.html`.
 
 ## Version
-Live: **v4.6.9** (Nov 26, 2026: checking balance saves on the first Enter; low-balance warnings one line per day). Bump patch/minor from here unless BC names a version.
+Live: **v4.7.0** (Nov 30, 2026: weekly budget in three groups with one-week catch-up). Bump patch/minor from here unless BC names a version.
 
 ## Standing rules
 1. **Propose or mock before building.** Build only after BC says **"build it and ship it"**.
@@ -60,9 +60,14 @@ Live: **v4.6.9** (Nov 26, 2026: checking balance saves on the first Enter; low-b
 - **Everyday spending** = card entries (cc + credits), not fund-covered, not checking/income.
   Target **$3,500/month** by default (`PACE_TARGET`, editable on the Budget tab, stored in
   `config.everydayTarget`, applied by `applyEverydayTarget()`); the forecast uses the same figure.
-- **Weekly** (`renderWeekly`): Monday–Sunday, **catch-up** targets: what's left of each month's
-  target/category budget spread over its remaining days. Weekly limits for every budgeted
-  category except Groceries, Gas & transit and subscriptions.
+- **Weekly** (`renderWeekly`, v4.7.0): Monday–Sunday, three groups (`WEEK_GROUPS`): **Groceries**,
+  **Eating out** (Meals + Coffee & treats), **Fun & shopping** (Shopping, Entertainment, Wine & spirits,
+  Personal & gifts). Each group's weekly amount = its categories' monthly budgets for the week's month
+  × 12 ÷ 52 (or `config.weeklyBudgets[id]` if ever set; BC chose to keep Groceries tied to its $875/month).
+  **One-week catch-up**: this week = weekly amount + (last week's amount − last week's spending), floor 0.
+  A week belongs to the month its **Sunday** falls in (`_weekMonth`). Medical, Pets, Gas & transit and the
+  subscription categories are "watched by the month" (`WEEK_MONTHLY`), shown month-to-date on the card.
+  The old catch-up helpers (`_weekTarget`) remain for nothing else; prefer `_weekTotals`.
 - **Budget colours** (`_paceStatus`): red only when more than $1 past the budget; met or within $1
   is amber ("At budget"); otherwise green, or amber when ahead of pace.
 - **Dashboard pacing** and **Budget tab**: calendar month. Card bills are separate from the $3,500.
