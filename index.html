@@ -3725,7 +3725,7 @@ function renderWeekly() {
   tot.groups.forEach(function(r) {
     var st = _paceStatus(r.spent, r.target, frac); if (r.target < 1 && r.spent <= 0) st = 'ok';
     var diff = r.spent - r.target, tag = r.target > 0 && Math.abs(diff) < 1 ? 'At limit' : diff >= 1 ? fmt(diff) + ' over' : fmt(Math.max(0, -diff)) + ' left';
-    var carry = Math.abs(r.carry) < 1 ? 'Nothing carried from last week' : r.carry > 0 ? '+' + fmt(r.carry) + ' left over from last week' : '−' + fmt(-r.carry) + ' over last week';
+    var carry = Math.abs(r.carry) < 1 ? 'Nothing carried from last week' : r.carry > 0 ? '+' + fmt(r.carry) + ' left over from last week' : fmt(-r.carry) + ' over last week';
     var div = document.createElement('div'); div.className = 'pace-cat';
     div.onclick = function() { showCategoryRegister(r.g.cats[0]); };
     div.innerHTML = '<div class="pace-cat-row"><span>' + r.g.name + ' <span class="pace-pill ' + st + '" style="font-size:11px;padding:2px 8px;margin-left:4px">' + tag + '</span></span><span class="pace-cat-amt">' + fmt(r.spent) + ' / ' + fmt(r.target) + '</span></div>' +
