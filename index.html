@@ -742,6 +742,25 @@ body.dark .calc-tape { background: #f3eedf; color: #2a2a2a; }
 .calc-keys button.wide { grid-column: span 2; aspect-ratio: auto; border-radius: 999px; }
 .calc-keys button:active { transform: translateY(3px); box-shadow: 0 0 0 2.5px var(--key-rim), 0 1px 0 2.5px var(--key-base); }
 .calc-actions { display: flex; gap: 10px; } .calc-actions .btn { flex: 1; padding: 12px; }
+
+/* v4.8.2: the calculator floats over whatever screen is open */
+#calc-float { position: fixed; z-index: 1500; display: none; flex-direction: column; background: var(--bg); border: 1px solid var(--border-dark); border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.28); zoom: var(--tz); }
+#calc-float.on { display: flex; }
+.calc-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 10px 8px 14px; background: var(--band, #a6dcc9); color: var(--band-ink, #1f2a26); border-radius: 14px 14px 0 0; font-family: var(--font); font-weight: 700; font-size: 15px; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.calc-head button { font-family: var(--font); font-size: 16px; width: 32px; height: 30px; border-radius: 6px; border: 1px solid rgba(0,0,0,.25); background: rgba(255,255,255,.35); color: inherit; cursor: pointer; }
+#calc-float .calc { padding: 10px; margin: 0; max-width: none; width: 280px; box-sizing: border-box; }
+#calc-float.min .calc { display: none; }
+#calc-float.min .calc-head { border-radius: 14px; }
+@media (min-width: 768px) { #calc-float { right: 24px; bottom: 24px; } #calc-float .calc-keys button { aspect-ratio: 1.4; font-size: 18px; } #calc-float .calc-keys button.wide { aspect-ratio: auto; } #calc-float .calc-tape { max-height: 96px; min-height: 40px; } #calc-float .calc-val { font-size: 28px; } #calc-float .calc-actions .btn { padding: 8px; font-size: 14px; } }
+@media (max-width: 767px) {
+  #calc-float { left: 0; right: 0; bottom: calc(68px + env(safe-area-inset-bottom)); border-radius: 14px 14px 0 0; }
+  #calc-float .calc { width: auto; }
+  #calc-float .calc-tape { display: none; }
+  #calc-float .calc-keys { gap: 6px; } #calc-float .calc-keys button { aspect-ratio: 2.1; border-radius: 12px; font-size: 18px; }
+  #calc-float .calc-keys button.wide { aspect-ratio: auto; }
+  #calc-float .calc-val { font-size: 26px; }
+  .calc-head { cursor: default; }
+}
 /* v4.6.4: version history */
 .ver { padding: 12px 0; border-bottom: 1px dashed var(--border); }
 .ver:last-child { border-bottom: none; }
@@ -820,7 +839,7 @@ body.demo #ipad-sidebar { height: calc(100vh - 36px); }
     <button class="nav-btn sb-minor" id="nav-bills" onclick="ipadNav('screen-bills')">Bills &amp; income</button>
     <button class="nav-btn sb-minor" id="nav-subs" onclick="subsBackTo='screen-main';ipadNav('screen-subs')">Subscriptions</button>
     <button class="nav-btn sb-minor" id="nav-settings" onclick="ipadNav('screen-settings')">Settings</button>
-    <button class="nav-btn sb-minor" id="nav-calc" onclick="ipadNav('screen-calc')">Calculator</button>
+    <button class="nav-btn sb-minor" id="nav-calc" onclick="calcOpen()">Calculator</button>
     <button class="nav-btn sb-minor" onclick="openCalm()">Calm</button>
   </div>
   <div class="sb-glance" id="sb-glance"></div>
@@ -850,6 +869,15 @@ body.demo #ipad-sidebar { height: calc(100vh - 36px); }
   </div>
   <button class="calm-toss" onclick="calmShowWorry()">Toss a worry</button>
   <button class="calm-done" onclick="closeCalm()">I&rsquo;m calm now</button>
+</div>
+<div id="calc-float" aria-hidden="true">
+  <div class="calc-head" id="calc-head"><span>Calculator</span><span style="display:flex;gap:6px"><button onclick="calcMin()" aria-label="Minimise" id="calc-min-btn">&#8211;</button><button onclick="calcClose()" aria-label="Close">&#10005;</button></span></div>
+  <div class="calc" id="calc-body">
+    <div class="calc-tape" id="calc-tape"></div>
+    <div class="calc-display"><div class="calc-expr" id="calc-expr">&nbsp;</div><div class="calc-val" id="calc-val">0</div></div>
+    <div class="calc-keys" id="calc-keys"></div>
+    <div class="calc-actions"><button class="btn btn-ghost" onclick="calcCopy()">Copy</button><button class="btn btn-coral" onclick="calcToExpense()">Add as expense</button></div>
+  </div>
 </div>
 <div id="demo-bar"><span><b>DEMO</b> &middot; made-up numbers</span><button onclick="exitDemo()">Exit demo</button></div>
 <nav class="bottom-nav" id="bottom-nav" style="display:none">
@@ -1279,18 +1307,6 @@ body.demo #ipad-sidebar { height: calc(100vh - 36px); }
 
 
 <!-- SINKING FUNDS -->
-<div id="screen-calc" class="screen">
-<div class="back-row">
-<button class="back-btn" onclick="showScreen('screen-settings')">&#8592;</button>
-<span style="font-size:17px;font-weight:600;color:var(--sky)">Calculator</span>
-</div>
-<div class="calc">
-  <div class="calc-tape" id="calc-tape"></div>
-  <div class="calc-display"><div class="calc-expr" id="calc-expr">&nbsp;</div><div class="calc-val" id="calc-val">0</div></div>
-  <div class="calc-keys" id="calc-keys"></div>
-  <div class="calc-actions"><button class="btn btn-ghost" onclick="calcCopy()">Copy</button><button class="btn btn-coral" onclick="calcToExpense()">Add as expense</button></div>
-</div>
-</div>
 <div id="screen-versions" class="screen">
 <div class="back-row">
 <button class="back-btn" onclick="showScreen('screen-settings')">&#8592;</button>
@@ -1498,7 +1514,7 @@ body.demo #ipad-sidebar { height: calc(100vh - 36px); }
 </div>
 <div class="set-sec-label">Tools</div>
 <div class="set-list">
-  <button class="set-item" onclick="showScreen('screen-calc')"><span>Calculator<small>Quick math, with a paper tape</small></span><span class="val">&rsaquo;</span></button>
+  <button class="set-item" onclick="calcOpen()"><span>Calculator<small>Floats over any screen, with a paper tape</small></span><span class="val">&rsaquo;</span></button>
 </div>
 <div class="set-sec-label">Show someone</div>
 <div class="set-list">
@@ -1804,7 +1820,6 @@ async function showScreen(id) {
   if (id === 'screen-budget') { renderBudgetScreen(); }
   if (id === 'screen-subs') { renderSubscriptions(); }
   if (id === 'screen-versions') { renderVersions(); }
-  if (id === 'screen-calc') { calcInit(); }
   if (id === 'screen-settings') {
     updateSyncBadge();
     
@@ -2648,16 +2663,40 @@ function calcToExpense() {
   setTimeout(function() { var a = document.getElementById('add-amount'); if (a) { a.value = v.toFixed(2); a.dispatchEvent(new Event('input')); } }, 60);
 }
 document.addEventListener('keydown', function(ev) {
-  var sc = document.getElementById('screen-calc'); if (!sc || !sc.classList.contains('active')) return;
+  var cf = document.getElementById('calc-float'); if (!cf || !cf.classList.contains('on') || cf.classList.contains('min')) return;
   if (ev.target && /INPUT|TEXTAREA/.test(ev.target.tagName)) return;
   var m = { '*': '×', 'x': '×', '/': '÷', '-': '−', '+': '+', 'Enter': '=', '=': '=', 'Backspace': '⌫', 'Escape': 'C', '%': '%', '.': '.' };
   var k = /^\d$/.test(ev.key) ? ev.key : m[ev.key]; if (!k) return;
   ev.preventDefault(); calcPress(k);
 });
+
+function calcOpen() {
+  var f = document.getElementById('calc-float'); f.classList.add('on'); f.classList.remove('min'); f.setAttribute('aria-hidden', 'false');
+  document.getElementById('calc-min-btn').innerHTML = '&#8211;';
+  calcInit();
+  var nb = document.getElementById('nav-calc'); if (nb) nb.classList.add('active');
+}
+function calcClose() { var f = document.getElementById('calc-float'); f.classList.remove('on'); f.setAttribute('aria-hidden', 'true'); var nb = document.getElementById('nav-calc'); if (nb) nb.classList.remove('active'); }
+function calcMin() { var f = document.getElementById('calc-float'); var m = f.classList.toggle('min'); document.getElementById('calc-min-btn').innerHTML = m ? '&#9633;' : '&#8211;'; }
+// drag the panel by its title bar (iPad / desktop)
+(function() {
+  var drag = null;
+  document.addEventListener('pointerdown', function(e) {
+    var h = e.target.closest && e.target.closest('#calc-head'); if (!h || e.target.closest('button') || window.innerWidth < 768) return;
+    var f = document.getElementById('calc-float'), r = f.getBoundingClientRect(), z = parseFloat(getComputedStyle(f).zoom) || 1;
+    drag = { dx: e.clientX - r.left, dy: e.clientY - r.top, z: z }; h.setPointerCapture && h.setPointerCapture(e.pointerId); e.preventDefault();
+  });
+  document.addEventListener('pointermove', function(e) {
+    if (!drag) return; var f = document.getElementById('calc-float');
+    var x = Math.max(0, Math.min(window.innerWidth - 80, e.clientX - drag.dx)), y = Math.max(0, Math.min(window.innerHeight - 40, e.clientY - drag.dy));
+    f.style.left = (x / drag.z) + 'px'; f.style.top = (y / drag.z) + 'px'; f.style.right = 'auto'; f.style.bottom = 'auto';
+  });
+  document.addEventListener('pointerup', function() { drag = null; });
+})();
 // ═══ v4.6.4: VERSION HISTORY (Settings › Version history) ══════════════════
 // Newest first. Plain words, no household figures (this file is public).
 var VERSION_HISTORY = [
-  ['v4.8.2', 'Dec 1, 2026', ['A card bill marked pending because it charged early now counts on the card straight away, so History\u2019s Pending total matches the Balance tab.', 'History\u2019s Pending list shows every pending card charge, whatever month it\u2019s in.', 'Calculator in the iPad sidebar, under Settings.']],
+  ['v4.8.2', 'Dec 1, 2026', ['A card bill marked pending because it charged early now counts on the card straight away, so History\u2019s Pending total matches the Balance tab.', 'History\u2019s Pending list shows every pending card charge, whatever month it\u2019s in.', 'The calculator floats over any screen, so you can see History or Balance while you add things up. On iPad drag it by its title bar; minimise or close it any time. It\u2019s in the iPad sidebar too.']],
   ['v4.8.1', 'Dec 1, 2026', ['Delete a bill from its Edit screen (or the \u2715 on the Bills list), with a clear confirmation.', 'History: mark an upcoming card bill as pending when it charges early.', 'A calculator in Settings \u203a Tools, with a paper tape and \u201cAdd as expense\u201d.']],
   ['v4.8.0', 'Nov 30, 2026', ['Reports count everything that leaves checking: expenses, allowances and money moved into savings. How much checking grew or shrank, and what you really saved, are shown separately.']],
   ['v4.7.0', 'Nov 30, 2026', ['Weekly budget in three groups: Groceries, Eating out, and Fun & shopping. Last week\u2019s leftover or overspend carries into this week only. A week that crosses into a new month counts toward the new month. Medical, Pets, Gas and subscriptions are watched by the month.']],
