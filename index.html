@@ -819,6 +819,7 @@ body.demo #ipad-sidebar { height: calc(100vh - 36px); }
     <button class="nav-btn sb-minor" id="nav-bills" onclick="ipadNav('screen-bills')">Bills &amp; income</button>
     <button class="nav-btn sb-minor" id="nav-subs" onclick="subsBackTo='screen-main';ipadNav('screen-subs')">Subscriptions</button>
     <button class="nav-btn sb-minor" id="nav-settings" onclick="ipadNav('screen-settings')">Settings</button>
+    <button class="nav-btn sb-minor" id="nav-calc" onclick="ipadNav('screen-calc')">Calculator</button>
     <button class="nav-btn sb-minor" onclick="openCalm()">Calm</button>
   </div>
   <div class="sb-glance" id="sb-glance"></div>
@@ -2655,7 +2656,7 @@ document.addEventListener('keydown', function(ev) {
 // ═══ v4.6.4: VERSION HISTORY (Settings › Version history) ══════════════════
 // Newest first. Plain words, no household figures (this file is public).
 var VERSION_HISTORY = [
-  ['v4.8.2', 'Dec 1, 2026', ['A card bill marked pending because it charged early now counts on the card straight away, so History\u2019s Pending total matches the Balance tab.', 'History\u2019s Pending list shows every pending card charge, whatever month it\u2019s in.']],
+  ['v4.8.2', 'Dec 1, 2026', ['A card bill marked pending because it charged early now counts on the card straight away, so History\u2019s Pending total matches the Balance tab.', 'History\u2019s Pending list shows every pending card charge, whatever month it\u2019s in.', 'Calculator in the iPad sidebar, under Settings.']],
   ['v4.8.1', 'Dec 1, 2026', ['Delete a bill from its Edit screen (or the \u2715 on the Bills list), with a clear confirmation.', 'History: mark an upcoming card bill as pending when it charges early.', 'A calculator in Settings \u203a Tools, with a paper tape and \u201cAdd as expense\u201d.']],
   ['v4.8.0', 'Nov 30, 2026', ['Reports count everything that leaves checking: expenses, allowances and money moved into savings. How much checking grew or shrank, and what you really saved, are shown separately.']],
   ['v4.7.0', 'Nov 30, 2026', ['Weekly budget in three groups: Groceries, Eating out, and Fun & shopping. Last week\u2019s leftover or overspend carries into this week only. A week that crosses into a new month counts toward the new month. Medical, Pets, Gas and subscriptions are watched by the month.']],
