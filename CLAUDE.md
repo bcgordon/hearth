@@ -16,7 +16,7 @@ This repo is **public**. Never commit household data, codes, balances, income fi
 beyond the publishable Supabase key already in `index.html`.
 
 ## Version
-Live: **v4.8.1** (Dec 1, 2026: delete a bill from Edit, pending on upcoming card bills, calculator). Bump patch/minor from here unless BC names a version.
+Live: **v4.8.2** (Dec 1, 2026: early-charged bills count on the card; Pending matches Balance; floating calculator). Bump patch/minor from here unless BC names a version.
 
 ## Standing rules
 1. **Propose or mock before building.** Build only after BC says **"build it and ship it"**.
@@ -151,9 +151,14 @@ Live: **v4.8.1** (Dec 1, 2026: delete a bill from Edit, pending on upcoming card
   sheet; don't use `confirm()`/`alert()` for anything important, the home-screen app can swallow them). The bill
   editor already has Starting/Ending months (`bf-start-*`, `bf-end-*`): end a bill that stopped, delete one that
   never happened. **Register**: upcoming card bills get a "charged early?" chip → `billPending` (counted as
-  pending on the Balance card check); `regUpcomingOpen` keeps "Coming up" open. **Calculator** (Settings › Tools,
-  `#screen-calc`, `calcPress`/`_calcEval`, no eval): × ÷ before + −, adding-machine %, paper tape in
-  `localStorage` (`hft_calc_tape`), Copy, "Add as expense" fills `#add-amount`.
+  pending on the Balance card check); `regUpcomingOpen` keeps "Coming up" open. **Calculator** (`calcPress`/`_calcEval`,
+  no eval): × ÷ before + −, adding-machine %, paper tape in `localStorage` (`hft_calc_tape`), Copy, "Add as expense".
+- v4.8.2: the calculator is a **floating panel** (`#calc-float`, `calcOpen`/`calcMin`/`calcClose`; no screen of its own),
+  opened from Settings › Tools and the iPad sidebar (under Settings). iPad/desktop: lower right, draggable by its
+  title bar, stays open across screens. iPhone: docked above the tab bar. **A card bill marked pending counts as
+  charged now** (`getCCSpend` cutoff skips the date check for `billPending` occurrences), so App tracked and Confirmed
+  pending agree. History's Pending chip/list = `_allPendingRows()` (every pending card entry + pending card bill,
+  any date), the same set the Balance card counts; "Mark all posted" clears that whole set.
 - The Camry loan is serviced by Royal Credit Union; due on the 3rd from Dec 2026 (the old bill ends Oct 2026).
 - Cycle dates and CC autopay schedule are partly hard-coded in `getScheduledEvents`.
 - Some older views (P&L, quarter tracker) count slightly differently from the dashboard
