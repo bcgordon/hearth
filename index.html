@@ -300,7 +300,7 @@ textarea { resize: none; }
 .bill-amt { font-size:14px; font-weight:600; color:var(--coral); min-width:64px; text-align:right; }
 .bill-edit-btn { background:none; border:1.5px solid var(--border); border-radius:var(--radius-sm); padding:6px 19px; font-size:17px; color:var(--text-2); cursor:pointer; font-family:inherit; }
 .bill-edit-btn:hover { border-color:var(--sky); color:var(--sky); }
-.bill-del-btn { background:none; border:none; color:var(--text-3); font-size:17px; cursor:pointer; padding:0 4px; }
+.bill-del-btn { background:none; border:none; color:var(--text-3); font-size:19px; cursor:pointer; padding:0 4px; min-width:40px; min-height:40px; }
 .bill-del-btn:hover { color:var(--red); }
 .bill-form { display:flex; flex-direction:column; gap:19px; padding:17px 0; }
 .bill-form-row { display:grid; grid-template-columns:1fr 1fr; gap:17px; }
@@ -723,6 +723,24 @@ input, textarea, select { font-family: var(--font) !important; }
 /* v4.6.8: card purchases blue in History */
 :root, body { --ccblue: #1659c7; }
 body.dark { --ccblue: #9cc4ff; }
+
+/* v4.8.1: calculator (Settings › Tools): an adding machine with a paper tape */
+.calc { max-width: 420px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+.calc-tape { background: #fffdf6; border: 1px solid var(--border); border-radius: 6px 6px 0 0; min-height: 70px; max-height: 190px; overflow-y: auto; padding: 8px 14px; font-family: var(--font); font-size: 14px; color: #3a3a3a; box-shadow: inset 0 -10px 12px -10px rgba(0,0,0,.12); background-image: repeating-linear-gradient(transparent 0 23px, rgba(31,63,143,.08) 23px 24px); }
+body.dark .calc-tape { background: #f3eedf; color: #2a2a2a; }
+.calc-tape div { display: flex; justify-content: space-between; gap: 10px; line-height: 24px; cursor: pointer; font-variant-numeric: tabular-nums; }
+.calc-tape div b { font-weight: 700; color: #1f3f8f; }
+.calc-tape .empty { color: #8a8a7a; font-style: italic; cursor: default; }
+.calc-display { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; text-align: right; font-family: var(--font); }
+.calc-expr { font-size: 14px; color: var(--text-3); min-height: 1.3em; overflow-wrap: anywhere; }
+.calc-val { font-size: 38px; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; line-height: 1.15; }
+.calc-keys { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; padding: 4px; }
+.calc-keys button { font-family: var(--font); font-size: 24px; font-weight: 700; aspect-ratio: 1.15; border-radius: 50%; border: none; cursor: pointer; color: #1f3f8f; background: radial-gradient(circle at 50% 35%, #fffaf0, #ece3cd 70%, #d9cfb5); box-shadow: 0 0 0 2.5px var(--key-rim), 0 4px 0 2.5px var(--key-base), 0 6px 8px rgba(0,0,0,.2); }
+.calc-keys button.op { background: linear-gradient(180deg, #b8f0df 0%, #a0d8c8 62%, #88c0b0 100%); color: #1f2a26; }
+.calc-keys button.eq { background: linear-gradient(#ffd9a0, #f0a860); color: #3a1d08; }
+.calc-keys button.wide { grid-column: span 2; aspect-ratio: auto; border-radius: 999px; }
+.calc-keys button:active { transform: translateY(3px); box-shadow: 0 0 0 2.5px var(--key-rim), 0 1px 0 2.5px var(--key-base); }
+.calc-actions { display: flex; gap: 10px; } .calc-actions .btn { flex: 1; padding: 12px; }
 /* v4.6.4: version history */
 .ver { padding: 12px 0; border-bottom: 1px dashed var(--border); }
 .ver:last-child { border-bottom: none; }
@@ -1230,6 +1248,7 @@ body.demo #ipad-sidebar { height: calc(100vh - 36px); }
         <p id="bf-err" class="err"></p>
         <button class="btn btn-coral btn-full" style="padding:13px" onclick="saveBill()">Save bill</button>
         <button class="btn btn-ghost btn-full" onclick="hideBillForm()">Cancel</button>
+        <button class="btn btn-ghost btn-full" id="bf-delete" style="display:none;color:var(--red)" onclick="if(editingBillId)deleteBill(editingBillId)">Delete this bill</button>
       </div>
     </div>
   </div>
@@ -1258,6 +1277,18 @@ body.demo #ipad-sidebar { height: calc(100vh - 36px); }
 
 
 <!-- SINKING FUNDS -->
+<div id="screen-calc" class="screen">
+<div class="back-row">
+<button class="back-btn" onclick="showScreen('screen-settings')">&#8592;</button>
+<span style="font-size:17px;font-weight:600;color:var(--sky)">Calculator</span>
+</div>
+<div class="calc">
+  <div class="calc-tape" id="calc-tape"></div>
+  <div class="calc-display"><div class="calc-expr" id="calc-expr">&nbsp;</div><div class="calc-val" id="calc-val">0</div></div>
+  <div class="calc-keys" id="calc-keys"></div>
+  <div class="calc-actions"><button class="btn btn-ghost" onclick="calcCopy()">Copy</button><button class="btn btn-coral" onclick="calcToExpense()">Add as expense</button></div>
+</div>
+</div>
 <div id="screen-versions" class="screen">
 <div class="back-row">
 <button class="back-btn" onclick="showScreen('screen-settings')">&#8592;</button>
@@ -1462,6 +1493,10 @@ body.demo #ipad-sidebar { height: calc(100vh - 36px); }
   <button class="set-item" onclick="subsBackTo='screen-settings';showScreen('screen-subs')"><span>Subscriptions<small>Everything that renews, with price changes</small></span><span class="val">&rsaquo;</span></button>
   <div class="set-item" style="cursor:default"><span>Statement closes on<small id="set-cycle-now"></small></span><span class="val">24th</span></div>
   <div class="set-item" style="cursor:default"><span>Autopay on<small id="set-autopay-next"></small></span><span class="val">19th</span></div>
+</div>
+<div class="set-sec-label">Tools</div>
+<div class="set-list">
+  <button class="set-item" onclick="showScreen('screen-calc')"><span>Calculator<small>Quick math, with a paper tape</small></span><span class="val">&rsaquo;</span></button>
 </div>
 <div class="set-sec-label">Show someone</div>
 <div class="set-list">
@@ -1767,6 +1802,7 @@ async function showScreen(id) {
   if (id === 'screen-budget') { renderBudgetScreen(); }
   if (id === 'screen-subs') { renderSubscriptions(); }
   if (id === 'screen-versions') { renderVersions(); }
+  if (id === 'screen-calc') { calcInit(); }
   if (id === 'screen-settings') {
     updateSyncBadge();
     
@@ -2525,9 +2561,101 @@ function calmTossWorry() {
   setTimeout(function() { el.remove(); fire.classList.remove('flare'); }, 2600);
 }
 document.addEventListener('keydown', function(e) { if (e.key === 'Escape') closeCalm(); });
+
+// ── CALCULATOR (v4.8.1) ───────────────────────────────────────────────────
+// Type a sum like 12.50 + 7.25 × 2; × and ÷ go before + and −. % turns the
+// current number into a percentage (of the number before it for + and −, as
+// on an adding machine). Each = goes onto the tape (kept on this device only).
+var _calc = { expr: '', just: false };
+function calcInit() {
+  var keys = [['C','fn'],['⌫','fn'],['%','fn'],['÷','op'],['7'],['8'],['9'],['×','op'],['4'],['5'],['6'],['−','op'],['1'],['2'],['3'],['+','op'],['0','wide'],['.'],['=','eq']];
+  var box = document.getElementById('calc-keys');
+  if (!box.children.length) keys.forEach(function(k) { var b = document.createElement('button'); b.textContent = k[0]; if (k[1]) b.className = k[1]; b.onclick = function() { calcPress(k[0]); }; box.appendChild(b); });
+  calcRender(); calcTape();
+}
+function _calcTokens(e) { return e.match(/(\d*\.?\d+%?|\d+\.|[+−×÷])/g) || []; }
+function _calcEval(e) {
+  var t = _calcTokens(e); if (!t.length) return 0;
+  if (/[+−×÷]/.test(t[t.length - 1])) t.pop();
+  var nums = [], ops = [];
+  t.forEach(function(x) { if (/[+−×÷]/.test(x)) ops.push(x); else nums.push(x); });
+  // percentages: 50 + 10% = 55 ; 50 × 10% = 5
+  var vals = nums.map(function(n, i) {
+    if (!/%$/.test(n)) return parseFloat(n);
+    var v = parseFloat(n) / 100, op = ops[i - 1];
+    return (op === '+' || op === '−') && i > 0 ? parseFloat(nums[i - 1]) * v : v;
+  });
+  // × and ÷ first, then + and −
+  var v2 = [vals[0]], o2 = [];
+  for (var i = 0; i < ops.length; i++) {
+    var op = ops[i], n = vals[i + 1]; if (n === undefined || isNaN(n)) break;
+    if (op === '×') v2[v2.length - 1] *= n;
+    else if (op === '÷') v2[v2.length - 1] = n === 0 ? NaN : v2[v2.length - 1] / n;
+    else { o2.push(op); v2.push(n); }
+  }
+  var r = v2[0];
+  for (var j = 0; j < o2.length; j++) r = o2[j] === '+' ? r + v2[j + 1] : r - v2[j + 1];
+  return Math.round(r * 1e8) / 1e8;
+}
+function _calcFmt(n) { if (isNaN(n) || !isFinite(n)) return 'Can’t divide by 0'; return n.toLocaleString('en-US', { maximumFractionDigits: 8 }); }
+function calcPress(k) {
+  var e = _calc.expr, last = e.slice(-1), isOp = function(c) { return /[+−×÷]/.test(c); };
+  if (k === 'C') { _calc.expr = ''; _calc.just = false; }
+  else if (k === '⌫') { _calc.expr = e.slice(0, -1); _calc.just = false; }
+  else if (k === '=') {
+    if (!e || isOp(last)) return;
+    var r = _calcEval(e);
+    if (!isNaN(r) && isFinite(r)) { _calcTapeAdd(e, r); _calc.expr = String(r); _calc.just = true; }
+  }
+  else if (isOp(k)) { if (!e) { if (k === '−') _calc.expr = '0−'; return calcRender(); } _calc.expr = isOp(last) ? e.slice(0, -1) + k : e + k; _calc.just = false; }
+  else if (k === '%') { if (e && /\d$/.test(e)) _calc.expr = e + '%'; }
+  else { // digit or .
+    if (_calc.just) { e = ''; _calc.just = false; }
+    var cur = (e.split(/[+−×÷]/).pop() || '');
+    if (/%$/.test(cur)) return;
+    if (k === '.' && cur.indexOf('.') >= 0) return;
+    if (k === '.' && !cur) k = '0.';
+    if (cur === '0' && k !== '.' && k !== '0.') e = e.slice(0, -1);
+    _calc.expr = e + k;
+  }
+  calcRender();
+}
+function calcRender() {
+  var e = _calc.expr, v = e ? _calcEval(e) : 0;
+  document.getElementById('calc-expr').textContent = e && !_calc.just ? e.replace(/([+−×÷])/g, ' $1 ') : ' ';
+  document.getElementById('calc-val').textContent = _calcFmt(v);
+}
+function _calcTapeGet() { try { return JSON.parse(localStorage.getItem('hft_calc_tape') || '[]'); } catch (e) { return []; } }
+function _calcTapeAdd(e, r) { var t = _calcTapeGet(); t.push([e, r]); t = t.slice(-40); try { localStorage.setItem('hft_calc_tape', JSON.stringify(t)); } catch (x) {} calcTape(); }
+function calcTape() {
+  var el = document.getElementById('calc-tape'), t = _calcTapeGet();
+  if (!t.length) { el.innerHTML = '<div class="empty">Your sums print here. Tap one to use its total.</div>'; return; }
+  el.innerHTML = t.map(function(x, i) { return '<div data-i="' + i + '"><span>' + x[0].replace(/([+−×÷])/g, ' $1 ') + '</span><b>= ' + _calcFmt(x[1]) + '</b></div>'; }).join('') + '<div class="empty" onclick="event.stopPropagation();calcClearTape()" style="cursor:pointer;justify-content:flex-end">Clear tape</div>';
+  el.querySelectorAll('div[data-i]').forEach(function(d) { d.onclick = function() { _calc.expr = String(t[+d.dataset.i][1]); _calc.just = true; calcRender(); }; });
+  el.scrollTop = el.scrollHeight;
+}
+function calcClearTape() { try { localStorage.removeItem('hft_calc_tape'); } catch (e) {} calcTape(); }
+function _calcResult() { var v = _calc.expr ? _calcEval(_calc.expr) : 0; return isFinite(v) && !isNaN(v) ? Math.round(v * 100) / 100 : 0; }
+function calcCopy() {
+  var v = String(_calcResult());
+  try { navigator.clipboard.writeText(v).then(function() { toast('Copied ' + v); }, function() { toast(v); }); } catch (e) { toast(v); }
+}
+function calcToExpense() {
+  var v = _calcResult(); if (!(v > 0)) { toast('Work out a positive amount first'); return; }
+  if (isIPad()) ipadNav('screen-add'); else showScreen('screen-add');
+  setTimeout(function() { var a = document.getElementById('add-amount'); if (a) { a.value = v.toFixed(2); a.dispatchEvent(new Event('input')); } }, 60);
+}
+document.addEventListener('keydown', function(ev) {
+  var sc = document.getElementById('screen-calc'); if (!sc || !sc.classList.contains('active')) return;
+  if (ev.target && /INPUT|TEXTAREA/.test(ev.target.tagName)) return;
+  var m = { '*': '×', 'x': '×', '/': '÷', '-': '−', '+': '+', 'Enter': '=', '=': '=', 'Backspace': '⌫', 'Escape': 'C', '%': '%', '.': '.' };
+  var k = /^\d$/.test(ev.key) ? ev.key : m[ev.key]; if (!k) return;
+  ev.preventDefault(); calcPress(k);
+});
 // ═══ v4.6.4: VERSION HISTORY (Settings › Version history) ══════════════════
 // Newest first. Plain words, no household figures (this file is public).
 var VERSION_HISTORY = [
+  ['v4.8.1', 'Dec 1, 2026', ['Delete a bill from its Edit screen (or the \u2715 on the Bills list), with a clear confirmation.', 'History: mark an upcoming card bill as pending when it charges early.', 'A calculator in Settings \u203a Tools, with a paper tape and \u201cAdd as expense\u201d.']],
   ['v4.8.0', 'Nov 30, 2026', ['Reports count everything that leaves checking: expenses, allowances and money moved into savings. How much checking grew or shrank, and what you really saved, are shown separately.']],
   ['v4.7.0', 'Nov 30, 2026', ['Weekly budget in three groups: Groceries, Eating out, and Fun & shopping. Last week\u2019s leftover or overspend carries into this week only. A week that crosses into a new month counts toward the new month. Medical, Pets, Gas and subscriptions are watched by the month.']],
   ['v4.6.9', 'Nov 26, 2026', ['Fixed: a new checking balance now sticks the first time you press Enter.', 'Low-balance warnings list each date once, with that day\u2019s lowest balance.']],
@@ -4257,7 +4385,7 @@ function renderRegister() {
   html += '<div class="card" style="padding:12px 14px">';
   if (!regSearch && fut.length && (regFilter === 'all' || regFilter === 'bills' || regFilter === 'checking')) {
     var futShown = fut.filter(keep).sort(function(a, b) { return a.date - b.date; });
-    if (futShown.length) html += '<details style="margin-bottom:6px"><summary style="cursor:pointer;font-size:14px;color:var(--sky-dim);font-weight:600;padding:4px 0">Coming up this month (' + futShown.length + ')</summary>' + futShown.map(function(r) { return _regRowHtml(r, true); }).join('') + '</details>';
+    if (futShown.length) html += '<details' + (regUpcomingOpen ? ' open' : '') + ' ontoggle="regUpcomingOpen=this.open" style="margin-bottom:6px"><summary style="cursor:pointer;font-size:14px;color:var(--sky-dim);font-weight:600;padding:4px 0">Coming up this month (' + futShown.length + ')</summary>' + futShown.map(function(r) { return _regRowHtml(r, true); }).join('') + '</details>';
   }
   var lastKey = '';
   list.forEach(function(r) {
@@ -4273,6 +4401,7 @@ function renderRegister() {
     si.addEventListener('input', function() { var v = si.value; clearTimeout(window._regT); window._regT = setTimeout(function() { regSearch = v.trim(); renderRegister(); var s2 = document.getElementById('reg-search'); if (s2) { s2.focus(); s2.setSelectionRange(s2.value.length, s2.value.length); } }, 300); });
   }
 }
+var regUpcomingOpen = false; // v4.8.1: keep 'Coming up' open after toggling a chip
 function _regRowHtml(r, upcoming) {
   var money = function(n) { return '$' + Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
   var col = r.kind === 'income' ? 'var(--grass-dim)' : r.kind === 'transfer' ? 'var(--sky-dim)' : upcoming ? 'var(--text-3)' : (r.kind === 'card' || r.kind === 'cardbill') ? 'var(--ccblue)' : 'var(--coral)'; // v4.6.8: card blue, checking red
@@ -4280,7 +4409,7 @@ function _regRowHtml(r, upcoming) {
   var sub = icon + r.sub + (r.fund ? ' \u00b7 fund-covered' : '') + (upcoming ? ' \u00b7 ' + (r.date.getMonth() + 1) + '/' + r.date.getDate() : '');
   var chip = '';
   if (!upcoming && r.kind === 'card' && r.entryId) chip = '<button onclick="event.stopPropagation();regTogglePending(' + r.entryId + ',\'' + r.qKey + '\')" class="reg-pchip ' + (r.pending ? 'on' : '') + '">' + (r.pending ? '\u23f3 pending' : 'pending?') + '</button>';
-  else if (!upcoming && r.kind === 'cardbill' && r.billId) chip = '<button onclick="event.stopPropagation();toggleBillPending(\'' + r.billId + '\',' + r.date.getFullYear() + ',' + r.date.getMonth() + ',' + r.date.getDate() + ')" class="reg-pchip ' + (r.pending ? 'on' : '') + '">' + (r.pending ? '\u23f3 pending' : 'pending?') + '</button>';
+  else if (r.kind === 'cardbill' && r.billId) chip = '<button onclick="event.stopPropagation();toggleBillPending(\'' + r.billId + '\',' + r.date.getFullYear() + ',' + r.date.getMonth() + ',' + r.date.getDate() + ')" class="reg-pchip ' + (r.pending ? 'on' : '') + '">' + (r.pending ? '\u23f3 pending' : upcoming ? 'charged early?' : 'pending?') + '</button>'; // v4.8.1: upcoming card bills too (a bill that charged before its date)
   var click = r.entryId ? ' onclick="openEntryEdit(' + r.entryId + ',\'' + r.qKey + '\')" style="cursor:pointer"' : '';
   return '<div class="reg-row"' + click + '><div style="min-width:0;flex:1"><div class="reg-name">' + String(r.name).replace(/</g, '&lt;') + '</div><div class="reg-sub">' + String(sub).replace(/</g, '&lt;') + '</div></div>' + chip + '<div class="reg-amt" style="color:' + col + '">' + (r.kind === 'income' ? '+' : '') + money(r.amt) + '</div></div>';
 }
@@ -5293,6 +5422,7 @@ function showAddBill() {
   _fillBillCatSelect('');
   document.getElementById('bf-err').style.display = 'none';
   document.getElementById('bill-form-title').textContent = 'Add bill';
+  document.getElementById('bf-delete').style.display = 'none';
   updateFreqUI();
   updateBillTypeUI();
   selectPaidBy(billPaidBy);
@@ -5337,6 +5467,7 @@ function editBill(id) {
   document.getElementById('bf-end-month').value = b.endMonth !== undefined ? b.endMonth : '';
   document.getElementById('bf-end-year').value = b.endYear !== undefined ? b.endYear : _now2.getFullYear();
   document.getElementById('bill-form-title').textContent = 'Edit bill';
+  document.getElementById('bf-delete').style.display = '';
   document.getElementById('bf-err').style.display = 'none';
   updateFreqUI();
   updateBillTypeUI();
@@ -5344,8 +5475,19 @@ function editBill(id) {
   document.getElementById('bf-name').focus();
 }
 
+// v4.8.1: an on-screen confirm (the browser's confirm() pop-up isn't reliable in the home-screen app)
+function hConfirm(title, body, okLabel) {
+  return new Promise(function(resolve) {
+    var ov = document.createElement('div');
+    ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9500;display:flex;align-items:center;justify-content:center;padding:20px';
+    ov.innerHTML = '<div style="background:var(--surface);border-radius:var(--radius);padding:20px;width:100%;max-width:340px;font-family:var(--font)"><div style="font-size:18px;font-weight:700;color:var(--text);margin-bottom:6px">' + title + '</div><div style="font-size:15px;color:var(--text-2);line-height:1.45;margin-bottom:18px">' + body + '</div><div style="display:flex;gap:10px"><button data-a="0" class="btn btn-ghost" style="flex:1;padding:12px">Cancel</button><button data-a="1" class="btn" style="flex:1;padding:12px;background:var(--red);color:#fff;border:none">' + (okLabel || 'OK') + '</button></div></div>';
+    ov.onclick = function(e) { var a = e.target.getAttribute && e.target.getAttribute('data-a'); if (a !== null || e.target === ov) { ov.remove(); resolve(a === '1'); } };
+    document.body.appendChild(ov);
+  });
+}
 async function deleteBill(id) {
-  if (!confirm('Delete this bill?')) return;
+  var _b = getAllBills().find(function(x) { return x.id === id; });
+  if (!(await hConfirm('Delete ' + (_b ? String(_b.name).replace(/</g, '&lt;') : 'this bill') + '?', 'It comes off every schedule and forecast, past and future. If it just stopped, edit it and set an end month instead, so past months stay as they were.', 'Delete'))) return;
   var isDefault = DEFAULT_BILLS.some(function(b) { return b.id === id; });
   if (isDefault) {
     if (!record.deletedBills) record.deletedBills = [];
@@ -5354,6 +5496,7 @@ async function deleteBill(id) {
     record.bills = (record.bills || []).filter(function(b) { return b.id !== id; });
   }
   await cloudSet(record);
+  hideBillForm();
   renderBillsList();
   toast('Bill removed');
 }
@@ -6122,7 +6265,7 @@ async function refreshBalance() {
 
 // Current billing cycle: March 13 – April 11 (will be configurable later)
 // ── APP VERSION ─────────────────────────────────────────────────────────────
-var APP_VERSION = 'v4.8.0';
+var APP_VERSION = 'v4.8.1';
 
 // ── QUOTE OF THE DAY ─────────────────────────────────────────────────────────
 var DAILY_QUOTES = [
