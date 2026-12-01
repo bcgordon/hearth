@@ -2655,6 +2655,7 @@ document.addEventListener('keydown', function(ev) {
 // ═══ v4.6.4: VERSION HISTORY (Settings › Version history) ══════════════════
 // Newest first. Plain words, no household figures (this file is public).
 var VERSION_HISTORY = [
+  ['v4.8.2', 'Dec 1, 2026', ['A card bill marked pending because it charged early now counts on the card straight away, so History\u2019s Pending total matches the Balance tab.', 'History\u2019s Pending list shows every pending card charge, whatever month it\u2019s in.']],
   ['v4.8.1', 'Dec 1, 2026', ['Delete a bill from its Edit screen (or the \u2715 on the Bills list), with a clear confirmation.', 'History: mark an upcoming card bill as pending when it charges early.', 'A calculator in Settings \u203a Tools, with a paper tape and \u201cAdd as expense\u201d.']],
   ['v4.8.0', 'Nov 30, 2026', ['Reports count everything that leaves checking: expenses, allowances and money moved into savings. How much checking grew or shrank, and what you really saved, are shown separately.']],
   ['v4.7.0', 'Nov 30, 2026', ['Weekly budget in three groups: Groceries, Eating out, and Fun & shopping. Last week\u2019s leftover or overspend carries into this week only. A week that crosses into a new month counts toward the new month. Medical, Pets, Gas and subscriptions are watched by the month.']],
@@ -4344,6 +4345,23 @@ function _regRows(y, m) {
   });
   return rows;
 }
+// v4.8.2: everything marked pending on the card, whatever its date: logged card entries and card
+// bills (including ones that charged before their date). Same set the Balance card counts.
+function _allPendingRows() {
+  var rows = [], bp = (record && record.billPending) || {}, ov = (record && record.billOverrides) || {};
+  Object.keys((record && record.entries) || {}).forEach(function(k) { (record.entries[k] || []).forEach(function(e) {
+    if (!e.pending || e.payMethod === 'checking' || e.payMethod === 'income') return;
+    rows.push({ date: new Date(e.ts), kind: 'card', name: e.note || e.cat || 'Entry', sub: e.cat || '', amt: e.amt, pending: true, fund: !!e.fundCoverage, entryId: e.id, qKey: k });
+  }); });
+  Object.keys(bp).forEach(function(key) {
+    if (!bp[key]) return; var p = key.split('_'); if (p.length < 6) return;
+    var y = +p[p.length - 3], m = +p[p.length - 2], d = +p[p.length - 1], id = p.slice(2, p.length - 3).join('_');
+    var b = getAllBills().find(function(x) { return x.id === id; }); if (!b || b.paidBy !== 'cc') return;
+    var o = ov['bill_override_' + id + '_' + y + '_' + m + '_' + d]; if (o === 'skip') return;
+    rows.push({ date: new Date(y, m, d), kind: 'cardbill', name: b.name, sub: 'Card bill', amt: (o !== undefined && !isNaN(parseFloat(o))) ? parseFloat(o) : b.amt, billId: id, pending: true });
+  });
+  return rows.sort(function(a, b) { return b.date - a.date; });
+}
 function renderRegister() {
   var now = new Date(), base = new Date(now.getFullYear(), now.getMonth() + regMonthOffset, 1);
   var y = base.getFullYear(), m = base.getMonth();
@@ -4361,7 +4379,7 @@ function renderRegister() {
     }); });
   } else rows = _regRows(y, m);
   var past = rows.filter(function(r) { return r.date <= today; }), fut = rows.filter(function(r) { return r.date > today; });
-  var pend = past.filter(function(r) { return r.pending; });
+  var pend = regSearch ? past.filter(function(r) { return r.pending; }) : _allPendingRows();
   var pendTotal = pend.reduce(function(t, r) { return t + r.amt; }, 0);
   var keep = function(r) {
     if (regFilter === 'pending') return r.pending;
@@ -4370,7 +4388,7 @@ function renderRegister() {
     if (regFilter === 'bills') return r.kind === 'bill' || r.kind === 'cardbill';
     return true;
   };
-  var list = past.filter(keep).sort(function(a, b) { return b.date - a.date || (b.entryId || 0) - (a.entryId || 0); });
+  var list = (regFilter === 'pending' && !regSearch ? pend : past.filter(keep)).sort(function(a, b) { return b.date - a.date || (b.entryId || 0) - (a.entryId || 0); });
   var html = '<input id="reg-search" type="search" placeholder="Search all months\u2026" value="' + regSearch.replace(/"/g, '&quot;') + '" style="width:100%;box-sizing:border-box;font-size:16px;padding:8px 12px;border:1.5px solid var(--border);border-radius:var(--radius-sm);background:var(--surface2);color:var(--text);font-family:inherit;margin-bottom:10px">';
   var chips = [['all', 'All'], ['pending', 'Pending (' + pend.length + ')' + (pend.length ? ' \u00b7 ' + money(pendTotal) : '')], ['card', 'Card'], ['checking', 'Checking'], ['bills', 'Bills']];
   html += '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">' + chips.map(function(c) { return '<button class="pill' + (regFilter === c[0] ? ' sel-u' : '') + '" style="padding:8px 12px;font-size:14px' + (c[0] === 'pending' && pend.length ? ';border-color:var(--sun)' : '') + '" onclick="regFilter=\'' + c[0] + '\';renderRegister()">' + c[1] + '</button>'; }).join('') + '</div>';
@@ -4415,14 +4433,13 @@ function _regRowHtml(r, upcoming) {
 }
 async function regTogglePending(id, qKey) { await toggleEntryPending(id, qKey); renderRegister(); }
 async function regMarkAllPosted() {
-  var now = new Date(), base = new Date(now.getFullYear(), now.getMonth() + regMonthOffset, 1);
-  var y = base.getFullYear(), m = base.getMonth();
-  if (!confirm('Mark every pending charge in ' + base.toLocaleDateString('en-US', { month: 'long' }) + ' as posted?')) return;
+  // v4.8.2: clears every pending card item (the same list as the Pending chip), whatever its date
+  var count = _allPendingRows().length; if (!count) return;
+  if (!(await hConfirm('Mark all ' + count + ' as posted?', 'Every pending card charge and card bill will be marked as posted to Capital One.', 'Mark posted'))) return;
   var fresh = await cloudGet(); if (fresh) record = fresh;
-  var n = 0, today = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59);
-  var qk = getQuarterKeyForDate(base);
-  (record.entries[qk] || []).forEach(function(e) { var d = new Date(e.ts); if (d.getFullYear() === y && d.getMonth() === m && d <= today && e.pending) { delete e.pending; n++; } });
-  if (record.billPending) Object.keys(record.billPending).forEach(function(k) { var p = k.split('_'); if (+p[p.length - 3] === y && +p[p.length - 2] === m) { delete record.billPending[k]; n++; } });
+  var n = 0;
+  Object.keys(record.entries || {}).forEach(function(k) { (record.entries[k] || []).forEach(function(e) { if (e.pending && e.payMethod !== 'checking' && e.payMethod !== 'income') { delete e.pending; n++; } }); });
+  if (record.billPending) Object.keys(record.billPending).forEach(function(k) { if (record.billPending[k]) n++; delete record.billPending[k]; });
   await cloudSet(record);
   regFilter = 'all';
   refreshMain(); updateCCBalanceCard(); renderRegister();
@@ -5928,7 +5945,8 @@ function getCCSpend(fromDate, toDate, opts) {
     if (b.paidBy !== 'cc' || b.type !== 'out' || b.amt <= 0 || b.isFundTransfer) return;
     var occurrences = getBillOccurrencesInRange(b, fromDate, toDate);
     occurrences.forEach(function(occDate) {
-      if (occDate > cutoff) return; // only count if already posted
+      // only count if already posted, or marked pending (charged before its date, v4.8.2)
+      if (occDate > cutoff && !(record.billPending && record.billPending['bill_pending_' + b.id + '_' + occDate.getFullYear() + '_' + occDate.getMonth() + '_' + occDate.getDate()])) return;
       total += b.amt;
     });
   });
@@ -6265,7 +6283,7 @@ async function refreshBalance() {
 
 // Current billing cycle: March 13 – April 11 (will be configurable later)
 // ── APP VERSION ─────────────────────────────────────────────────────────────
-var APP_VERSION = 'v4.8.1';
+var APP_VERSION = 'v4.8.2';
 
 // ── QUOTE OF THE DAY ─────────────────────────────────────────────────────────
 var DAILY_QUOTES = [
@@ -6507,8 +6525,8 @@ function updateCCBalanceCard() {
       if (Math.abs(delta) < 0.50) {
         trackedDeltaEl.textContent = '✓ balanced';
         trackedDeltaEl.style.color = 'var(--grass)';
-      } else if (delta > 0) {
-        trackedDeltaEl.textContent = fmt(delta) + ' not yet logged';
+      } else if (delta < 0) {
+        trackedDeltaEl.textContent = fmt(-delta) + ' not yet logged';
         trackedDeltaEl.style.color = 'var(--sun-dim)';
       } else if (delta > 0) {
         trackedDeltaEl.textContent = fmt(delta) + ' pending';
