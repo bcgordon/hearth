@@ -16,7 +16,7 @@ This repo is **public**. Never commit household data, codes, balances, income fi
 beyond the publishable Supabase key already in `index.html`.
 
 ## Version
-Live: **v4.8.2** (Dec 1, 2026: early-charged bills count on the card; Pending matches Balance; floating calculator). Bump patch/minor from here unless BC names a version.
+Live: **v4.8.3** (Dec 2, 2026: tap any History row to change its amount). Bump patch/minor from here unless BC names a version.
 
 ## Standing rules
 1. **Propose or mock before building.** Build only after BC says **"build it and ship it"**.
@@ -159,6 +159,10 @@ Live: **v4.8.2** (Dec 1, 2026: early-charged bills count on the card; Pending ma
   charged now** (`getCCSpend` cutoff skips the date check for `billPending` occurrences), so App tracked and Confirmed
   pending agree. History's Pending chip/list = `_allPendingRows()` (every pending card entry + pending card bill,
   any date), the same set the Balance card counts; "Mark all posted" clears that whole set.
+- v4.8.3: **History rows are all editable**: entries → `openEntryEdit`; bills/paychecks/transfers → `editBillEvent`
+  (one-date amount in `billOverrides`; the pending box shows only for card bills); card payment → `editCCPayment`
+  (`ccOverrides`). Card totals now honour one-date bill amounts via `_billAmtOn(b, d)` in `getCCSpend` and
+  `getScheduledCCInCycle` (they used `b.amt` before). Use `_billAmtOn` in any new code that sums bill occurrences.
 - The Camry loan is serviced by Royal Credit Union; due on the 3rd from Dec 2026 (the old bill ends Oct 2026).
 - Cycle dates and CC autopay schedule are partly hard-coded in `getScheduledEvents`.
 - Some older views (P&L, quarter tracker) count slightly differently from the dashboard
