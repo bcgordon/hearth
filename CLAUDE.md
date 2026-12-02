@@ -16,7 +16,7 @@ This repo is **public**. Never commit household data, codes, balances, income fi
 beyond the publishable Supabase key already in `index.html`.
 
 ## Version
-Live: **v4.8.3** (Dec 2, 2026: tap any History row to change its amount). Bump patch/minor from here unless BC names a version.
+Live: **v4.8.4** (Dec 2, 2026: move a bill paid on a different day). Bump patch/minor from here unless BC names a version.
 
 ## Standing rules
 1. **Propose or mock before building.** Build only after BC says **"build it and ship it"**.
@@ -163,6 +163,10 @@ Live: **v4.8.3** (Dec 2, 2026: tap any History row to change its amount). Bump p
   (one-date amount in `billOverrides`; the pending box shows only for card bills); card payment → `editCCPayment`
   (`ccOverrides`). Card totals now honour one-date bill amounts via `_billAmtOn(b, d)` in `getCCSpend` and
   `getScheduledCCInCycle` (they used `b.amt` before). Use `_billAmtOn` in any new code that sums bill occurrences.
+- v4.8.4: **Paid on a different day** (bill sheet in History): `moveBillOccurrence` skips the scheduled occurrence
+  (`billOverrides` 'skip', drops its pending flag) and adds a one-time copy on the real date named
+  "<name> (paid M/D)" with `movedFrom: {id, y, m, d}`; `unmoveBill` reverses it. Workflow for an early card bill:
+  "charged early?" while pending → Move once it clears.
 - The Camry loan is serviced by Royal Credit Union; due on the 3rd from Dec 2026 (the old bill ends Oct 2026).
 - Cycle dates and CC autopay schedule are partly hard-coded in `getScheduledEvents`.
 - Some older views (P&L, quarter tracker) count slightly differently from the dashboard
