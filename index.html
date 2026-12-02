@@ -2696,6 +2696,7 @@ function calcMin() { var f = document.getElementById('calc-float'); var m = f.cl
 // ═══ v4.6.4: VERSION HISTORY (Settings › Version history) ══════════════════
 // Newest first. Plain words, no household figures (this file is public).
 var VERSION_HISTORY = [
+  ['v4.8.3', 'Dec 2, 2026', ['History: tap any row to change its amount. Entries open as before; bills, paychecks and savings transfers change for that date only; the card payment opens its statement amount.']],
   ['v4.8.2', 'Dec 1, 2026', ['A card bill marked pending because it charged early now counts on the card straight away, so History\u2019s Pending total matches the Balance tab.', 'History\u2019s Pending list shows every pending card charge, whatever month it\u2019s in.', 'The calculator floats over any screen, so you can see History or Balance while you add things up. On iPad drag it by its title bar; minimise or close it any time. It\u2019s in the iPad sidebar too.']],
   ['v4.8.1', 'Dec 1, 2026', ['Delete a bill from its Edit screen (or the \u2715 on the Bills list), with a clear confirmation.', 'History: mark an upcoming card bill as pending when it charges early.', 'A calculator in Settings \u203a Tools, with a paper tape and \u201cAdd as expense\u201d.']],
   ['v4.8.0', 'Nov 30, 2026', ['Reports count everything that leaves checking: expenses, allowances and money moved into savings. How much checking grew or shrank, and what you really saved, are shown separately.']],
@@ -4376,13 +4377,13 @@ function _regRows(y, m) {
     getBillOccurrencesInRange(b, from, to).forEach(function(d) {
       if (b.freq === 'monthly' && b.eom) d = new Date(y, m, days);
       if (dismissed[d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate() + '-' + b.name.replace(/\s/g, '_')]) return;
-      rows.push({ date: d, kind: b.type === 'in' ? 'income' : 'transfer', name: b.name, sub: b.type === 'in' ? 'Paycheck' : 'To savings', amt: b.amt });
+      rows.push({ date: d, kind: b.type === 'in' ? 'income' : 'transfer', name: b.name, sub: b.type === 'in' ? 'Paycheck' : 'To savings', amt: _billAmtOn(b, d), billId: b.id });
     });
   });
   getScheduledEvents().forEach(function(ev) {
     if (ev.type !== 'cc' || ev.date < from || ev.date > to) return;
     var amt = ev.fixedAmt ? ev.amt : forecastCCPayment(ev.ccYear, ev.ccMonth, ev.ccCycleFrom, ev.ccCycleTo).amt;
-    rows.push({ date: ev.date, kind: 'ccpay', name: 'Credit card payment', sub: 'From checking', amt: amt });
+    rows.push({ date: ev.date, kind: 'ccpay', name: 'Credit card payment', sub: 'From checking', amt: amt, ccY: ev.ccYear, ccM: ev.ccMonth, fixed: !!ev.fixedAmt });
   });
   return rows;
 }
@@ -4469,7 +4470,9 @@ function _regRowHtml(r, upcoming) {
   var chip = '';
   if (!upcoming && r.kind === 'card' && r.entryId) chip = '<button onclick="event.stopPropagation();regTogglePending(' + r.entryId + ',\'' + r.qKey + '\')" class="reg-pchip ' + (r.pending ? 'on' : '') + '">' + (r.pending ? '\u23f3 pending' : 'pending?') + '</button>';
   else if (r.kind === 'cardbill' && r.billId) chip = '<button onclick="event.stopPropagation();toggleBillPending(\'' + r.billId + '\',' + r.date.getFullYear() + ',' + r.date.getMonth() + ',' + r.date.getDate() + ')" class="reg-pchip ' + (r.pending ? 'on' : '') + '">' + (r.pending ? '\u23f3 pending' : upcoming ? 'charged early?' : 'pending?') + '</button>'; // v4.8.1: upcoming card bills too (a bill that charged before its date)
-  var click = r.entryId ? ' onclick="openEntryEdit(' + r.entryId + ',\'' + r.qKey + '\')" style="cursor:pointer"' : '';
+  var click = r.entryId ? ' onclick="openEntryEdit(' + r.entryId + ',\'' + r.qKey + '\')" style="cursor:pointer"'
+    : r.billId ? ' onclick="editBillEvent(\'' + r.billId + '\',' + r.date.getFullYear() + ',' + r.date.getMonth() + ',' + r.date.getDate() + ',' + (Math.round(r.amt * 100) / 100) + ')" style="cursor:pointer"'
+    : (r.kind === 'ccpay' && !r.fixed) ? ' onclick="editCCPayment(' + r.ccY + ',' + r.ccM + ',' + (Math.round(r.amt * 100) / 100) + ')" style="cursor:pointer"' : ''; // v4.8.3: every row's amount can be changed
   return '<div class="reg-row"' + click + '><div style="min-width:0;flex:1"><div class="reg-name">' + String(r.name).replace(/</g, '&lt;') + '</div><div class="reg-sub">' + String(sub).replace(/</g, '&lt;') + '</div></div>' + chip + '<div class="reg-amt" style="color:' + col + '">' + (r.kind === 'income' ? '+' : '') + money(r.amt) + '</div></div>';
 }
 async function regTogglePending(id, qKey) { await toggleEntryPending(id, qKey); renderRegister(); }
@@ -5954,6 +5957,11 @@ function getScheduledEvents() {
 // ── UNIFIED CC SPEND FUNCTION ────────────────────────────────────────────────
 // Returns total CC spend (logged entries + posted scheduled bills) for any date range.
 // This is the single source of truth for all CC calculations.
+// v4.8.3: one occurrence's amount, honouring a one-time amount change (billOverrides)
+function _billAmtOn(b, d) {
+  var o = record && record.billOverrides && record.billOverrides['bill_override_' + b.id + '_' + d.getFullYear() + '_' + d.getMonth() + '_' + d.getDate()];
+  return (o !== undefined && o !== 'skip' && !isNaN(parseFloat(o))) ? parseFloat(o) : b.amt;
+}
 function getCCSpend(fromDate, toDate, opts) {
   opts = opts || {};
   var includeScheduled = opts.includeScheduled !== false; // default true
@@ -5988,7 +5996,7 @@ function getCCSpend(fromDate, toDate, opts) {
     occurrences.forEach(function(occDate) {
       // only count if already posted, or marked pending (charged before its date, v4.8.2)
       if (occDate > cutoff && !(record.billPending && record.billPending['bill_pending_' + b.id + '_' + occDate.getFullYear() + '_' + occDate.getMonth() + '_' + occDate.getDate()])) return;
-      total += b.amt;
+      total += _billAmtOn(b, occDate);
     });
   });
 
@@ -6001,8 +6009,7 @@ function getScheduledCCInCycle(fromDate, toDate) {
   var total = 0;
   getAllBills().forEach(function(b) {
     if (b.paidBy !== 'cc' || b.type !== 'out' || b.amt <= 0 || b.isFundTransfer) return;
-    var occurrences = getBillOccurrencesInRange(b, fromDate, toDate);
-    total += occurrences.length * b.amt;
+    getBillOccurrencesInRange(b, fromDate, toDate).forEach(function(d) { total += _billAmtOn(b, d); });
   });
   return Math.round(total * 100) / 100;
 }
@@ -6324,7 +6331,7 @@ async function refreshBalance() {
 
 // Current billing cycle: March 13 – April 11 (will be configurable later)
 // ── APP VERSION ─────────────────────────────────────────────────────────────
-var APP_VERSION = 'v4.8.2';
+var APP_VERSION = 'v4.8.3';
 
 // ── QUOTE OF THE DAY ─────────────────────────────────────────────────────────
 var DAILY_QUOTES = [
@@ -7241,6 +7248,7 @@ async function editCCPayment(year, month, currentAmt) {
     }
     await cloudSet(record);
     refreshBalance();
+    var _hs = document.getElementById('screen-history'); if (_hs && _hs.classList.contains('active')) renderRegister();
   });
 }
 
@@ -7270,6 +7278,7 @@ async function editBillEvent(billId, year, month, day, currentAmt) {
   var d = new Date(year, month, day);
   var label = (d.getMonth()+1) + '/' + d.getDate() + '/' + d.getFullYear();
   var isPending = record.billPending && record.billPending[billPendingKey];
+  var _ebBill = getAllBills().find(function(x) { return x.id === billId; }), _ebIsCC = !!(_ebBill && _ebBill.paidBy === 'cc' && _ebBill.type === 'out');
 
   // Build custom modal with amount + pending toggle
   var overlay = document.createElement('div');
@@ -7278,11 +7287,11 @@ async function editBillEvent(billId, year, month, day, currentAmt) {
   var modal = document.createElement('div');
   modal.style.cssText = 'background:var(--surface);border-radius:var(--radius);padding:20px;width:100%;max-width:340px;box-shadow:0 8px 32px rgba(0,0,0,0.2)';
   modal.innerHTML =
-    '<div style="font-size:17px;font-weight:600;color:var(--text);margin-bottom:4px">Edit bill — ' + label + '</div>' +
+    '<div style="font-size:17px;font-weight:600;color:var(--text);margin-bottom:4px">' + (_ebBill ? String(_ebBill.name).replace(/</g, '&lt;') : 'Edit bill') + ' \u2014 ' + label + '</div>' +
     '<div style="font-size:13px;color:var(--text-3);margin-bottom:16px">Changes apply to this occurrence only</div>' +
     '<label style="font-size:14px;color:var(--text-2);display:block;margin-bottom:6px">Amount</label>' +
     '<input id="bill-edit-amt" type="text" inputmode="decimal" value="' + currentAmt + '" style="width:100%;font-size:18px;font-weight:600;padding:10px 12px;border:1.5px solid var(--border);border-radius:var(--radius-sm);background:var(--surface2);color:var(--text);font-family:inherit;box-sizing:border-box;margin-bottom:16px">' +
-    '<label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:15px;color:var(--text-2);margin-bottom:20px">' +
+    '<label style="display:' + (_ebIsCC ? 'flex' : 'none') + ';align-items:center;gap:10px;cursor:pointer;font-size:15px;color:var(--text-2);margin-bottom:20px">' +
       '<input type="checkbox" id="bill-edit-pending" ' + (isPending ? 'checked' : '') + ' style="width:20px;height:20px;cursor:pointer">' +
       '<span>⏳ Pending — not yet posted to Capital One</span>' +
     '</label>' +
@@ -7307,6 +7316,7 @@ async function editBillEvent(billId, year, month, day, currentAmt) {
     delete record.billPending[billPendingKey];
     await cloudSet(record);
     refreshBalance();
+    var _hs = document.getElementById('screen-history'); if (_hs && _hs.classList.contains('active')) renderRegister();
     toast('Reset to scheduled amount');
   };
 
@@ -7320,11 +7330,7 @@ async function editBillEvent(billId, year, month, day, currentAmt) {
     if (!isNaN(n) && n >= 0 && n !== currentAmt) {
       record.billOverrides[billOverrideKey] = n;
     }
-    if (pending) {
-      record.billPending[billPendingKey] = true;
-    } else {
-      delete record.billPending[billPendingKey];
-    }
+    if (_ebIsCC) { if (pending) record.billPending[billPendingKey] = true; else delete record.billPending[billPendingKey]; }
     await cloudSet(record);
     refreshBalance();
     var _histScreen = document.getElementById('screen-history');
