@@ -2696,6 +2696,7 @@ function calcMin() { var f = document.getElementById('calc-float'); var m = f.cl
 // ═══ v4.6.4: VERSION HISTORY (Settings › Version history) ══════════════════
 // Newest first. Plain words, no household figures (this file is public).
 var VERSION_HISTORY = [
+  ['v4.8.4', 'Dec 2, 2026', ['A bill paid early (or late) can be moved to the day it really came out: tap it in History and choose the date. It can be moved back.']],
   ['v4.8.3', 'Dec 2, 2026', ['History: tap any row to change its amount. Entries open as before; bills, paychecks and savings transfers change for that date only; the card payment opens its statement amount.']],
   ['v4.8.2', 'Dec 1, 2026', ['A card bill marked pending because it charged early now counts on the card straight away, so History\u2019s Pending total matches the Balance tab.', 'History\u2019s Pending list shows every pending card charge, whatever month it\u2019s in.', 'The calculator floats over any screen, so you can see History or Balance while you add things up. On iPad drag it by its title bar; minimise or close it any time. It\u2019s in the iPad sidebar too.']],
   ['v4.8.1', 'Dec 1, 2026', ['Delete a bill from its Edit screen (or the \u2715 on the Bills list), with a clear confirmation.', 'History: mark an upcoming card bill as pending when it charges early.', 'A calculator in Settings \u203a Tools, with a paper tape and \u201cAdd as expense\u201d.']],
@@ -6331,7 +6332,7 @@ async function refreshBalance() {
 
 // Current billing cycle: March 13 – April 11 (will be configurable later)
 // ── APP VERSION ─────────────────────────────────────────────────────────────
-var APP_VERSION = 'v4.8.3';
+var APP_VERSION = 'v4.8.4';
 
 // ── QUOTE OF THE DAY ─────────────────────────────────────────────────────────
 var DAILY_QUOTES = [
@@ -7272,6 +7273,39 @@ async function toggleBillPending(billId, year, month, day) {
   updateCCBalanceCard();
 }
 
+
+// v4.8.4: a bill paid on a different day (usually early) moves to that day. The scheduled
+// occurrence is skipped and a one-time copy is added on the real date, remembering where it came
+// from (movedFrom) so it can be moved back. Nothing else about the bill changes.
+async function moveBillOccurrence(billId, y, m, d, dateStr, amt) {
+  var fresh = await cloudGet(); if (fresh) record = fresh;
+  var b = getAllBills().find(function(x) { return x.id === billId; }); if (!b) { toast('Couldn’t find that bill'); return; }
+  var p = dateStr.split('-').map(Number), nd = new Date(p[0], p[1] - 1, p[2]);
+  if (nd.getFullYear() === y && nd.getMonth() === m && nd.getDate() === d) { toast('That’s already its date'); return; }
+  var a = amt !== null && amt > 0 ? amt : _billAmtOn(b, new Date(y, m, d));
+  if (!record.billOverrides) record.billOverrides = {};
+  if (!record.billPending) record.billPending = {};
+  record.billOverrides['bill_override_' + billId + '_' + y + '_' + m + '_' + d] = 'skip';
+  delete record.billPending['bill_pending_' + billId + '_' + y + '_' + m + '_' + d];
+  var copy = { id: 'moved_' + Date.now(), name: b.name + ' (paid ' + (nd.getMonth() + 1) + '/' + nd.getDate() + ')', amt: a, freq: 'once', year: nd.getFullYear(), month: nd.getMonth(), day: nd.getDate(), type: b.type, paidBy: b.paidBy || 'checking', cat: b.cat || guessBillCategory(b.name), movedFrom: { id: billId, y: y, m: m, d: d } };
+  if (b.isFundTransfer) copy.isFundTransfer = true;
+  record.bills = (record.bills || []).concat([copy]);
+  await cloudSet(record);
+  refreshBalance(); try { refreshMain(); } catch (e) {}
+  var hs = document.getElementById('screen-history'); if (hs && hs.classList.contains('active')) renderRegister();
+  toast(b.name + ' moved to ' + (nd.getMonth() + 1) + '/' + nd.getDate());
+}
+async function unmoveBill(copyId) {
+  var fresh = await cloudGet(); if (fresh) record = fresh;
+  var c = (record.bills || []).find(function(x) { return x.id === copyId; }); if (!c || !c.movedFrom) return;
+  var f = c.movedFrom;
+  record.bills = record.bills.filter(function(x) { return x.id !== copyId; });
+  if (record.billOverrides) delete record.billOverrides['bill_override_' + f.id + '_' + f.y + '_' + f.m + '_' + f.d];
+  await cloudSet(record);
+  refreshBalance(); try { refreshMain(); } catch (e) {}
+  var hs = document.getElementById('screen-history'); if (hs && hs.classList.contains('active')) renderRegister();
+  toast('Moved back to ' + (f.m + 1) + '/' + f.d);
+}
 async function editBillEvent(billId, year, month, day, currentAmt) {
   var billOverrideKey = 'bill_override_' + billId + '_' + year + '_' + month + '_' + day;
   var billPendingKey = 'bill_pending_' + billId + '_' + year + '_' + month + '_' + day;
@@ -7279,6 +7313,7 @@ async function editBillEvent(billId, year, month, day, currentAmt) {
   var label = (d.getMonth()+1) + '/' + d.getDate() + '/' + d.getFullYear();
   var isPending = record.billPending && record.billPending[billPendingKey];
   var _ebBill = getAllBills().find(function(x) { return x.id === billId; }), _ebIsCC = !!(_ebBill && _ebBill.paidBy === 'cc' && _ebBill.type === 'out');
+  var _ebT = new Date(), _ebToday = _ebT.getFullYear() + '-' + String(_ebT.getMonth() + 1).padStart(2, '0') + '-' + String(_ebT.getDate()).padStart(2, '0');
 
   // Build custom modal with amount + pending toggle
   var overlay = document.createElement('div');
@@ -7295,6 +7330,9 @@ async function editBillEvent(billId, year, month, day, currentAmt) {
       '<input type="checkbox" id="bill-edit-pending" ' + (isPending ? 'checked' : '') + ' style="width:20px;height:20px;cursor:pointer">' +
       '<span>⏳ Pending — not yet posted to Capital One</span>' +
     '</label>' +
+    (_ebBill && _ebBill.movedFrom
+      ? '<div style="border-top:1px dashed var(--border);padding-top:12px;margin-bottom:16px;font-size:14px;color:var(--text-2)">Moved here from ' + (_ebBill.movedFrom.m + 1) + '/' + _ebBill.movedFrom.d + '. <button id="bill-edit-unmove" class="pill" style="padding:6px 12px;margin-left:6px">Move it back</button></div>'
+      : '<div style="border-top:1px dashed var(--border);padding-top:12px;margin-bottom:16px"><div style="font-size:14px;color:var(--text-2);margin-bottom:6px">Paid on a different day? Move it to the day it actually came out.</div><div style="display:flex;gap:8px"><input id="bill-edit-movedate" type="date" value="' + _ebToday + '" style="flex:1;min-width:0;font-size:15px;padding:8px;border:1.5px solid var(--border);border-radius:var(--radius-sm);background:var(--surface2);font-family:inherit"><button id="bill-edit-move" class="pill" style="padding:8px 12px">Move</button></div></div>') +
     '<div style="display:flex;gap:10px">' +
       '<button id="bill-edit-reset" style="flex:1;padding:12px;font-size:15px;border:1.5px solid var(--border);border-radius:10px;background:var(--surface2);color:var(--text-3);cursor:pointer;font-family:inherit">Reset</button>' +
       '<button id="bill-edit-cancel" style="flex:1;padding:12px;font-size:15px;border:1.5px solid var(--border);border-radius:10px;background:var(--surface2);color:var(--text-2);cursor:pointer;font-family:inherit">Cancel</button>' +
@@ -7307,6 +7345,14 @@ async function editBillEvent(billId, year, month, day, currentAmt) {
 
   document.getElementById('bill-edit-cancel').onclick = function() { overlay.remove(); };
   overlay.onclick = function(e) { if (e.target === overlay) overlay.remove(); };
+  var _mv = document.getElementById('bill-edit-move');
+  if (_mv) _mv.onclick = async function() {
+    var v = document.getElementById('bill-edit-movedate').value; if (!v) return;
+    var amtNow = parseFloat(String(document.getElementById('bill-edit-amt').value).replace(/[$,]/g, ''));
+    overlay.remove(); await moveBillOccurrence(billId, year, month, day, v, isNaN(amtNow) ? null : amtNow);
+  };
+  var _um = document.getElementById('bill-edit-unmove');
+  if (_um) _um.onclick = async function() { overlay.remove(); await unmoveBill(billId); };
 
   document.getElementById('bill-edit-reset').onclick = async function() {
     overlay.remove();
