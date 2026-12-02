@@ -2696,6 +2696,7 @@ function calcMin() { var f = document.getElementById('calc-float'); var m = f.cl
 // ═══ v4.6.4: VERSION HISTORY (Settings › Version history) ══════════════════
 // Newest first. Plain words, no household figures (this file is public).
 var VERSION_HISTORY = [
+  ['v4.9.0', 'Dec 2, 2026', ['This week\u2019s total and its On track now count all everyday spending (everything that isn\u2019t a bill), with last week\u2019s leftover or overspend carried in and a Today line for what\u2019s left today. The group budgets below are unchanged.']],
   ['v4.8.4', 'Dec 2, 2026', ['A bill paid early (or late) can be moved to the day it really came out: tap it in History and choose the date. It can be moved back.']],
   ['v4.8.3', 'Dec 2, 2026', ['History: tap any row to change its amount. Entries open as before; bills, paychecks and savings transfers change for that date only; the card payment opens its statement amount.']],
   ['v4.8.2', 'Dec 1, 2026', ['A card bill marked pending because it charged early now counts on the card straight away, so History\u2019s Pending total matches the Balance tab.', 'History\u2019s Pending list shows every pending card charge, whatever month it\u2019s in.', 'The calculator floats over any screen, so you can see History or Balance while you add things up. On iPad drag it by its title bar; minimise or close it any time. It\u2019s in the iPad sidebar too.']],
@@ -3849,10 +3850,19 @@ function _groupWeek(g, ws) {
   var base = _groupBase(g, ws), carry = _groupBase(g, prev) - _groupSpent(g, prev, _weekEnd(prev));
   return { base: base, carry: carry, target: Math.max(0, base + carry) };
 }
-function _weekTotals(ws, upto) {
+function _weekGroupTotals(ws, upto) {
   var end = upto || _weekEnd(ws), out = { target: 0, spent: 0, groups: [] };
   WEEK_GROUPS.forEach(function(g) { var w = _groupWeek(g, ws), sp = _groupSpent(g, ws, end); out.target += w.target; out.spent += sp; out.groups.push({ g: g, base: w.base, carry: w.carry, target: w.target, spent: sp }); });
   return out;
+}
+// v4.9.0: the headline week = ALL everyday spending (everything that isn't a bill, the same entries the
+// month pace counts). Weekly amount = the week's month everyday target (incl. one-month extras such as
+// December gifts) × 12 ÷ 52; one-week catch-up like the groups. The groups below stay as they were.
+function _weekBase(ws) { var mm = _weekMonth(ws); return monthTarget(mm.y, mm.m) * 12 / 52; }
+function _weekTotals(ws, upto) {
+  var prev = new Date(ws.getFullYear(), ws.getMonth(), ws.getDate() - 7);
+  var base = _weekBase(ws), carry = _weekBase(prev) - _everydayBetween(prev, _weekEnd(prev));
+  return { base: base, carry: carry, target: Math.max(0, base + carry), spent: _everydayBetween(ws, upto || _weekEnd(ws)), groups: _weekGroupTotals(ws, upto).groups };
 }
 function _weekGroupDay(d) { return WEEK_GROUPS.reduce(function(t, g) { return t + _groupSpent(g, d, d); }, 0); }
 function renderWeekly() {
@@ -3865,7 +3875,7 @@ function renderWeekly() {
   var dayIdx = Math.round((today - ws) / 86400000), frac = (dayIdx + 1) / 7;
   var tot = _weekTotals(ws, today), target = tot.target;
   var daily = [];
-  for (var i = 0; i < 7; i++) { var d = new Date(ws.getFullYear(), ws.getMonth(), ws.getDate() + i); daily.push(i <= dayIdx ? _weekGroupDay(d) : null); }
+  for (var i = 0; i < 7; i++) { var d = new Date(ws.getFullYear(), ws.getMonth(), ws.getDate() + i); daily.push(i <= dayIdx ? _everydayBetween(d, d) : null); }
   var spent = tot.spent;
   var status = _paceStatus(spent, target, frac);
   var labels = { ok: 'On track', ahead: 'Ahead of pace', over: 'Over' };
@@ -3880,7 +3890,11 @@ function renderWeekly() {
   var left = target - spent, daysLeft = 7 - dayIdx;
   var sent = left < 0 ? '<b>' + fmt(-left) + ' over</b> this week' + (daysLeft > 1 ? ', with ' + daysLeft + ' days left.' : '.')
     : '<b>' + fmt(left) + ' left</b> for ' + (daysLeft === 1 ? 'today' : daysLeft + ' days') + (daysLeft > 1 ? ', about <b>' + fmt(left / daysLeft) + ' a day</b>.' : '.');
-  document.getElementById('wk-sentence').innerHTML = sent + ' <span style="font-size:12px;color:var(--text-3)">Groceries, eating out, fun &amp; shopping.</span>';
+  var _sbt = spent - (daily[dayIdx] || 0), _todayBud = Math.max(0, target - _sbt) / daysLeft, _todaySp = daily[dayIdx] || 0, _todayLeft = _todayBud - _todaySp;
+  var _carryTxt = Math.abs(tot.carry) < 1 ? 'nothing carried from last week' : tot.carry > 0 ? fmt(tot.carry) + ' left over from last week added' : fmt(-tot.carry) + ' over last week taken off';
+  document.getElementById('wk-sentence').innerHTML = sent +
+    '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:9px 12px;border-radius:8px;background:var(--surface2);margin-top:8px;font-size:15px"><span><span style="font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--text-3)">Today</span> <b>' + fmt(_todaySp) + '</b> <span style="color:var(--text-3)">of ' + fmt(_todayBud) + '</span></span><b style="color:' + (_todayLeft < 0 ? 'var(--red)' : 'var(--grass-dim)') + '">' + (_todayLeft < 0 ? fmt(-_todayLeft) + ' over today' : fmt(_todayLeft) + ' left today') + '</b></div>' +
+    '<div style="font-size:12px;color:var(--text-3);margin-top:6px">All everyday spending (everything that isn\u2019t a bill): ' + fmt(tot.base) + ' a week from the ' + MN[mm.m] + ' target, ' + _carryTxt + '. The groups below are a closer look.</div>';
   // day bars
   var avg = target / 7, perDayLeft = daysLeft > 0 ? Math.max(0, left) / daysLeft : 0;
   var max = Math.max(avg * 1.6, Math.max.apply(null, daily.map(function(v) { return v || 0; })), 1), H = 78;
@@ -3926,7 +3940,7 @@ function renderWeekly() {
     else if (cur) { cls = 'var(--sky-dim)'; txt = 'so far'; }
     else if (d2 <= 0) { cls = 'var(--grass-dim)'; txt = fmt(-d2) + ' under'; }
     else { cls = d2 > t2.target * 0.25 ? 'var(--red)' : 'var(--sun-dim)'; txt = '+' + fmt(d2); }
-    tiles += '<div class="wks-tile' + (cur ? ' cur' : '') + '"' + (fut ? ' style="opacity:.55"' : '') + '><span class="d">' + rng(w, _weekEnd(w)) + '</span><span class="t">' + (fut ? '—' : fmt(sp2)) + '</span><span class="s" style="color:' + cls + '">' + txt + '</span><span class="d">of ' + fmt(fut ? WEEK_GROUPS.reduce(function(t, g) { return t + _groupBase(g, w); }, 0) : t2.target) + '</span></div>';
+    tiles += '<div class="wks-tile' + (cur ? ' cur' : '') + '"' + (fut ? ' style="opacity:.55"' : '') + '><span class="d">' + rng(w, _weekEnd(w)) + '</span><span class="t">' + (fut ? '—' : fmt(sp2)) + '</span><span class="s" style="color:' + cls + '">' + txt + '</span><span class="d">of ' + fmt(fut ? _weekBase(w) : t2.target) + '</span></div>';
   }
   document.getElementById('wks-grid').innerHTML = tiles;
 }
@@ -6332,7 +6346,7 @@ async function refreshBalance() {
 
 // Current billing cycle: March 13 – April 11 (will be configurable later)
 // ── APP VERSION ─────────────────────────────────────────────────────────────
-var APP_VERSION = 'v4.8.4';
+var APP_VERSION = 'v4.9.0';
 
 // ── QUOTE OF THE DAY ─────────────────────────────────────────────────────────
 var DAILY_QUOTES = [
