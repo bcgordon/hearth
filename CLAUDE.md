@@ -16,7 +16,7 @@ This repo is **public**. Never commit household data, codes, balances, income fi
 beyond the publishable Supabase key already in `index.html`.
 
 ## Version
-Live: **v4.8.4** (Dec 2, 2026: move a bill paid on a different day). Bump patch/minor from here unless BC names a version.
+Live: **v4.9.0** (Dec 2, 2026: the week's total and On track count all everyday spending). Bump patch/minor from here unless BC names a version.
 
 ## Standing rules
 1. **Propose or mock before building.** Build only after BC says **"build it and ship it"**.
@@ -68,6 +68,11 @@ Live: **v4.8.4** (Dec 2, 2026: move a bill paid on a different day). Bump patch/
   A week belongs to the month its **Sunday** falls in (`_weekMonth`). Medical, Pets, Gas & transit and the
   subscription categories are "watched by the month" (`WEEK_MONTHLY`), shown month-to-date on the card.
   The old catch-up helpers (`_weekTarget`) remain for nothing else; prefer `_weekTotals`.
+  **v4.9.0 (BC: "On track" must mean on track):** the headline week, its pill, the day bars, the Today line, the
+  Weeks-in-month tiles and the sidebar's This week all use `_weekTotals` = **all everyday spending** (everything
+  that isn't a bill, `_everydayBetween`), weekly amount `_weekBase` = the week's month `monthTarget` × 12 ÷ 52,
+  same one-week catch-up. The three groups (`_weekGroupTotals`) and "watched by the month" stay underneath as a
+  closer look; they sum below the headline on purpose (gas, pets, medical, subscriptions, cushion).
 - **Budget colours** (`_paceStatus`): red only when more than $1 past the budget; met or within $1
   is amber ("At budget"); otherwise green, or amber when ahead of pace.
 - **Dashboard pacing** and **Budget tab**: calendar month. Card bills are separate from the $3,500.
