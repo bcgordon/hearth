@@ -16,7 +16,7 @@ This repo is **public**. Never commit household data, codes, balances, income fi
 beyond the publishable Supabase key already in `index.html`.
 
 ## Version
-Live: **v4.9.0** (Dec 2, 2026: the week's total and On track count all everyday spending). Bump patch/minor from here unless BC names a version.
+Live: **v4.10.0** (Dec 4, 2026: weekly carry-over compounds through the month; month-end leftover can move to savings). Bump patch/minor from here unless BC names a version.
 
 ## Standing rules
 1. **Propose or mock before building.** Build only after BC says **"build it and ship it"**.
@@ -73,6 +73,12 @@ Live: **v4.9.0** (Dec 2, 2026: the week's total and On track count all everyday 
   that isn't a bill, `_everydayBetween`), weekly amount `_weekBase` = the week's month `monthTarget` × 12 ÷ 52,
   same one-week catch-up. The three groups (`_weekGroupTotals`) and "watched by the month" stay underneath as a
   closer look; they sum below the headline on purpose (gas, pets, medical, subscriptions, cushion).
+  **v4.10.0: the catch-up compounds through the month** (`_monthWeeksBefore`): a week's carry = Σ(base − spent) over
+  every earlier week of the same month (headline and groups); each month starts fresh. `_monthLedger(y,m)` = that
+  month's weeks' bases vs spent. When last month finished under, the This week card offers **Move to savings**
+  (`openLeftoverMove`: one-time `type:'save'` checking bill `leftover_<YYYY-MM>_<ts>` dated today + raises
+  `record.funds[fund].bal`) or **Keep in checking**; `record.monthLeftover['YYYY-MM'] = {moved, fund, billId, ts}` or
+  `{kept:true}`; `undoLeftover` reverses a move. BC (Dec 4): no floor on a zeroed-out week for now; soften later if needed.
 - **Budget colours** (`_paceStatus`): red only when more than $1 past the budget; met or within $1
   is amber ("At budget"); otherwise green, or amber when ahead of pace.
 - **Dashboard pacing** and **Budget tab**: calendar month. Card bills are separate from the $3,500.
