@@ -987,7 +987,7 @@ body.demo #ipad-sidebar { height: calc(100vh - 36px); }
 
 <!-- Weeks in the month (v4.1.0) -->
 <div class="card" style="margin-bottom:12px;display:flex;flex-direction:column;gap:10px">
-  <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><span class="section-head" style="margin:0" id="wks-title">Weeks this month</span><span style="font-size:12px;color:var(--text-3)">last week carries over</span></div>
+  <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><span class="section-head" style="margin:0" id="wks-title">Weeks this month</span><span style="font-size:12px;color:var(--text-3)">leftovers carry through the month</span></div>
   <div class="wks-grid" id="wks-grid"></div>
 </div>
 
@@ -2696,6 +2696,7 @@ function calcMin() { var f = document.getElementById('calc-float'); var m = f.cl
 // ═══ v4.6.4: VERSION HISTORY (Settings › Version history) ══════════════════
 // Newest first. Plain words, no household figures (this file is public).
 var VERSION_HISTORY = [
+  ['v4.10.0', 'Dec 4, 2026', ['Weekly leftovers and overspends now add up through the whole month instead of just the next week. Each month starts fresh, and when a month finishes under, the This week card offers to move the leftover to savings (or keep it in checking).']],
   ['v4.9.0', 'Dec 2, 2026', ['This week\u2019s total and its On track now count all everyday spending (everything that isn\u2019t a bill), with last week\u2019s leftover or overspend carried in and a Today line for what\u2019s left today. The group budgets below are unchanged.']],
   ['v4.8.4', 'Dec 2, 2026', ['A bill paid early (or late) can be moved to the day it really came out: tap it in History and choose the date. It can be moved back.']],
   ['v4.8.3', 'Dec 2, 2026', ['History: tap any row to change its amount. Entries open as before; bills, paychecks and savings transfers change for that date only; the card payment opens its statement amount.']],
@@ -3845,9 +3846,20 @@ function _groupBase(g, ws) {
   return g.cats.reduce(function(t, c) { return t + (getMonthCatBudget(c, mm.y, mm.m) || 0); }, 0) * 12 / 52;
 }
 function _groupSpent(g, from, to) { return g.cats.reduce(function(t, c) { return t + _everydayBetween(from, to, c); }, 0); }
+// v4.10.0: carry-over compounds through the month. Every earlier week of the same month (weeks belong to
+// the month their Sunday is in) adds its leftover or takes off its overspend; each month starts fresh.
+function _monthWeeksBefore(ws) {
+  var mm = _weekMonth(ws), out = [];
+  for (var w = _weekStart(new Date(mm.y, mm.m, 1)); w < ws; w = new Date(w.getFullYear(), w.getMonth(), w.getDate() + 7)) out.push(w);
+  return out;
+}
+function _monthWeeks(y, m) {
+  var out = [], mEnd = new Date(y, m + 1, 0);
+  for (var w = _weekStart(new Date(y, m, 1)); _weekEnd(w) <= mEnd; w = new Date(w.getFullYear(), w.getMonth(), w.getDate() + 7)) out.push(w);
+  return out;
+}
 function _groupWeek(g, ws) {
-  var prev = new Date(ws.getFullYear(), ws.getMonth(), ws.getDate() - 7);
-  var base = _groupBase(g, ws), carry = _groupBase(g, prev) - _groupSpent(g, prev, _weekEnd(prev));
+  var base = _groupBase(g, ws), carry = _monthWeeksBefore(ws).reduce(function(t, w) { return t + _groupBase(g, w) - _groupSpent(g, w, _weekEnd(w)); }, 0);
   return { base: base, carry: carry, target: Math.max(0, base + carry) };
 }
 function _weekGroupTotals(ws, upto) {
@@ -3860,9 +3872,61 @@ function _weekGroupTotals(ws, upto) {
 // December gifts) × 12 ÷ 52; one-week catch-up like the groups. The groups below stay as they were.
 function _weekBase(ws) { var mm = _weekMonth(ws); return monthTarget(mm.y, mm.m) * 12 / 52; }
 function _weekTotals(ws, upto) {
-  var prev = new Date(ws.getFullYear(), ws.getMonth(), ws.getDate() - 7);
-  var base = _weekBase(ws), carry = _weekBase(prev) - _everydayBetween(prev, _weekEnd(prev));
+  var base = _weekBase(ws), carry = _monthWeeksBefore(ws).reduce(function(t, w) { return t + _weekBase(w) - _everydayBetween(w, _weekEnd(w)); }, 0);
   return { base: base, carry: carry, target: Math.max(0, base + carry), spent: _everydayBetween(ws, upto || _weekEnd(ws)), groups: _weekGroupTotals(ws, upto).groups };
+}
+// a month's weekly ledger: the weekly amounts of its weeks vs what was spent in them
+function _monthLedger(y, m) {
+  var b = 0, sp = 0, ws = _monthWeeks(y, m);
+  ws.forEach(function(w) { b += _weekBase(w); sp += _everydayBetween(w, _weekEnd(w)); });
+  var last = ws[ws.length - 1];
+  return { budget: b, spent: sp, left: b - sp, weeks: ws.length, done: !!last && _weekEnd(last) < new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate()) };
+}
+function _leftoverKey(y, m) { return y + '-' + String(m + 1).padStart(2, '0'); }
+function openLeftoverMove(y, m) {
+  var L = _monthLedger(y, m), MN = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  var opts = FUND_DEFS.map(function(f) { return '<option value="' + f.id + '">' + f.name + ' (now $' + Math.round(getFundBalance(f.id)).toLocaleString('en-US') + ')</option>'; }).join('');
+  var ov = document.createElement('div'); ov.id = 'lo-sheet';
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9500;display:flex;align-items:center;justify-content:center;padding:20px';
+  ov.innerHTML = '<div style="background:var(--surface);border-radius:var(--radius);padding:20px;width:100%;max-width:360px;font-family:var(--font)">' +
+    '<div style="font-size:18px;font-weight:700;color:var(--text);margin-bottom:6px">Move ' + MN[m] + '\u2019s leftover to savings</div>' +
+    '<div style="font-size:14px;color:var(--text-2);line-height:1.45;margin-bottom:12px">' + MN[m] + ' finished $' + Math.round(L.left).toLocaleString('en-US') + ' under its weekly budgets. Move it out of checking today; it shows in History and the forecast as a savings transfer, and the fund\u2019s balance goes up.</div>' +
+    '<label style="font-size:12px;color:var(--text-3)">Amount</label><input id="lo-amt" type="number" inputmode="decimal" step="0.01" value="' + Math.floor(L.left) + '" style="width:100%;margin:4px 0 10px;padding:10px;font-size:17px;box-sizing:border-box">' +
+    '<label style="font-size:12px;color:var(--text-3)">Into</label><select id="lo-fund" style="width:100%;margin:4px 0 16px;padding:10px;font-size:16px;box-sizing:border-box">' + opts + '</select>' +
+    '<div style="display:flex;gap:10px"><button data-a="0" class="btn btn-ghost" style="flex:1;padding:12px">Cancel</button><button data-a="1" class="btn" style="flex:1;padding:12px">Move it</button></div></div>';
+  ov.onclick = async function(e) {
+    var a = e.target.getAttribute && e.target.getAttribute('data-a');
+    if (e.target === ov || a === '0') { ov.remove(); return; }
+    if (a !== '1') return;
+    var amt = Math.round(parseFloat(document.getElementById('lo-amt').value) * 100) / 100, fid = document.getElementById('lo-fund').value;
+    if (!(amt > 0)) { toast('Enter an amount'); return; }
+    var f = FUND_DEFS.find(function(x) { return x.id === fid; }) || { name: 'Savings' }, d = new Date(), key = _leftoverKey(y, m), id = 'leftover_' + key + '_' + Date.now();
+    if (!record.bills) record.bills = [];
+    record.bills.push({ id: id, name: MN[m] + ' leftover \u2192 ' + f.name, amt: amt, freq: 'once', month: d.getMonth(), day: d.getDate(), year: d.getFullYear(), type: 'save', paidBy: 'checking', cat: 'Savings' });
+    if (!record.funds) record.funds = {};
+    record.funds[fid] = { bal: Math.round((getFundBalance(fid) + amt) * 100) / 100, updated: Date.now() };
+    if (!record.monthLeftover) record.monthLeftover = {};
+    record.monthLeftover[key] = { moved: amt, fund: fid, billId: id, ts: Date.now() };
+    ov.remove();
+    await cloudSet(record);
+    toast('$' + amt.toLocaleString('en-US') + ' moved to ' + f.name);
+    renderWeekly(); if (typeof renderSidebarGlance === 'function') renderSidebarGlance();
+  };
+  document.body.appendChild(ov);
+}
+async function keepLeftover(y, m) {
+  if (!record.monthLeftover) record.monthLeftover = {};
+  record.monthLeftover[_leftoverKey(y, m)] = { kept: true, ts: Date.now() };
+  await cloudSet(record); renderWeekly();
+}
+async function undoLeftover(y, m) {
+  var key = _leftoverKey(y, m), r = record.monthLeftover && record.monthLeftover[key];
+  if (!r) return;
+  if (r.moved && !(await hConfirm('Undo the move?', 'The $' + r.moved.toLocaleString('en-US') + ' transfer comes off History and the forecast, and the fund\u2019s balance goes back down.', 'Undo'))) return;
+  if (r.billId) record.bills = (record.bills || []).filter(function(b) { return b.id !== r.billId; });
+  if (r.moved && r.fund) record.funds[r.fund] = { bal: Math.round((getFundBalance(r.fund) - r.moved) * 100) / 100, updated: Date.now() };
+  delete record.monthLeftover[key];
+  await cloudSet(record); renderWeekly(); if (typeof renderSidebarGlance === 'function') renderSidebarGlance();
 }
 function _weekGroupDay(d) { return WEEK_GROUPS.reduce(function(t, g) { return t + _groupSpent(g, d, d); }, 0); }
 function renderWeekly() {
@@ -3891,10 +3955,16 @@ function renderWeekly() {
   var sent = left < 0 ? '<b>' + fmt(-left) + ' over</b> this week' + (daysLeft > 1 ? ', with ' + daysLeft + ' days left.' : '.')
     : '<b>' + fmt(left) + ' left</b> for ' + (daysLeft === 1 ? 'today' : daysLeft + ' days') + (daysLeft > 1 ? ', about <b>' + fmt(left / daysLeft) + ' a day</b>.' : '.');
   var _sbt = spent - (daily[dayIdx] || 0), _todayBud = Math.max(0, target - _sbt) / daysLeft, _todaySp = daily[dayIdx] || 0, _todayLeft = _todayBud - _todaySp;
-  var _carryTxt = Math.abs(tot.carry) < 1 ? 'nothing carried from last week' : tot.carry > 0 ? fmt(tot.carry) + ' left over from last week added' : fmt(-tot.carry) + ' over last week taken off';
+  var _carryTxt = wn === 1 ? 'first week of the month, a fresh start' : Math.abs(tot.carry) < 1 ? 'nothing carried in from earlier ' + MN[mm.m] + ' weeks' : tot.carry > 0 ? fmt(tot.carry) + ' left over from earlier ' + MN[mm.m] + ' weeks added' : fmt(-tot.carry) + ' over in earlier ' + MN[mm.m] + ' weeks taken off';
+  // last month's result: leftover can go to savings
+  var pm = new Date(mm.y, mm.m - 1, 1), pY = pm.getFullYear(), pM = pm.getMonth(), PL = _monthLedger(pY, pM), pRec = record.monthLeftover && record.monthLeftover[_leftoverKey(pY, pM)], _loHtml = '';
+  var _btn = 'style="padding:8px 12px;font-size:14px"';
+  if (pRec && pRec.moved) _loHtml = '<div style="padding:9px 12px;border-radius:8px;background:var(--surface2);margin-top:8px;font-size:14px">' + MN[pM] + '\u2019s leftover: <b>' + fmt(pRec.moved) + '</b> moved to ' + ((FUND_DEFS.find(function(f) { return f.id === pRec.fund; }) || {}).name || 'savings') + '. <a href="#" onclick="undoLeftover(' + pY + ',' + pM + ');return false" style="color:var(--text-3)">Undo</a></div>';
+  else if (!pRec && PL.done && PL.left >= 1) _loHtml = '<div style="padding:10px 12px;border-radius:8px;background:var(--surface2);margin-top:8px;font-size:14px;line-height:1.45"><b>' + MN[pM] + ' finished ' + fmt(PL.left) + ' under.</b> Move it to savings?<div style="display:flex;gap:8px;margin-top:8px"><button class="btn btn-ghost" ' + _btn + ' onclick="openLeftoverMove(' + pY + ',' + pM + ')">Move to savings</button><button class="btn" ' + _btn + ' onclick="keepLeftover(' + pY + ',' + pM + ')">Keep in checking</button></div></div>';
+  else if (!pRec && PL.done && PL.left <= -1 && wn === 1) _loHtml = '<div style="padding:9px 12px;border-radius:8px;background:var(--surface2);margin-top:8px;font-size:14px">' + MN[pM] + ' finished <b>' + fmt(-PL.left) + ' over</b>. ' + MN[mm.m] + ' starts fresh.</div>';
   document.getElementById('wk-sentence').innerHTML = sent +
     '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:9px 12px;border-radius:8px;background:var(--surface2);margin-top:8px;font-size:15px"><span><span style="font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--text-3)">Today</span> <b>' + fmt(_todaySp) + '</b> <span style="color:var(--text-3)">of ' + fmt(_todayBud) + '</span></span><b style="color:' + (_todayLeft < 0 ? 'var(--red)' : 'var(--grass-dim)') + '">' + (_todayLeft < 0 ? fmt(-_todayLeft) + ' over today' : fmt(_todayLeft) + ' left today') + '</b></div>' +
-    '<div style="font-size:12px;color:var(--text-3);margin-top:6px">All everyday spending (everything that isn\u2019t a bill): ' + fmt(tot.base) + ' a week from the ' + MN[mm.m] + ' target, ' + _carryTxt + '. The groups below are a closer look.</div>';
+    '<div style="font-size:12px;color:var(--text-3);margin-top:6px">All everyday spending (everything that isn\u2019t a bill): ' + fmt(tot.base) + ' a week from the ' + MN[mm.m] + ' target, ' + _carryTxt + '. The groups below are a closer look.</div>' + _loHtml;
   // day bars
   var avg = target / 7, perDayLeft = daysLeft > 0 ? Math.max(0, left) / daysLeft : 0;
   var max = Math.max(avg * 1.6, Math.max.apply(null, daily.map(function(v) { return v || 0; })), 1), H = 78;
@@ -3912,7 +3982,7 @@ function renderWeekly() {
   tot.groups.forEach(function(r) {
     var st = _paceStatus(r.spent, r.target, frac); if (r.target < 1 && r.spent <= 0) st = 'ok';
     var diff = r.spent - r.target, tag = r.target > 0 && Math.abs(diff) < 1 ? 'At limit' : diff >= 1 ? fmt(diff) + ' over' : fmt(Math.max(0, -diff)) + ' left';
-    var carry = Math.abs(r.carry) < 1 ? 'Nothing carried from last week' : r.carry > 0 ? '+' + fmt(r.carry) + ' left over from last week' : fmt(-r.carry) + ' over last week';
+    var carry = Math.abs(r.carry) < 1 ? (wn === 1 ? 'Fresh start this month' : 'Nothing carried in') : r.carry > 0 ? '+' + fmt(r.carry) + ' carried in this month' : fmt(-r.carry) + ' over earlier this month';
     var div = document.createElement('div'); div.className = 'pace-cat';
     div.onclick = function() { showCategoryRegister(r.g.cats[0]); };
     div.innerHTML = '<div class="pace-cat-row"><span>' + r.g.name + ' <span class="pace-pill ' + st + '" style="font-size:11px;padding:2px 8px;margin-left:4px">' + tag + '</span></span><span class="pace-cat-amt">' + fmt(r.spent) + ' / ' + fmt(r.target) + '</span></div>' +
@@ -3942,6 +4012,9 @@ function renderWeekly() {
     else { cls = d2 > t2.target * 0.25 ? 'var(--red)' : 'var(--sun-dim)'; txt = '+' + fmt(d2); }
     tiles += '<div class="wks-tile' + (cur ? ' cur' : '') + '"' + (fut ? ' style="opacity:.55"' : '') + '><span class="d">' + rng(w, _weekEnd(w)) + '</span><span class="t">' + (fut ? '—' : fmt(sp2)) + '</span><span class="s" style="color:' + cls + '">' + txt + '</span><span class="d">of ' + fmt(fut ? _weekBase(w) : t2.target) + '</span></div>';
   }
+  var _ml = 0; _monthWeeks(mm.y, mm.m).forEach(function(w) { if (_weekEnd(w) < today) _ml += _weekBase(w) - _everydayBetween(w, _weekEnd(w)); });
+  var _past = _monthWeeks(mm.y, mm.m).filter(function(w) { return _weekEnd(w) < today; }).length;
+  if (_past) tiles += '<div style="grid-column:1/-1;font-size:13px;color:var(--text-3);margin-top:2px">' + MN[mm.m] + ' so far, finished weeks: <b style="color:' + (_ml < -1 ? 'var(--red)' : 'var(--grass-dim)') + '">' + (_ml < 0 ? fmt(-_ml) + ' over' : fmt(_ml) + ' under') + '</b>. ' + (_ml >= 1 ? 'Anything still under at month end can go to savings.' : '') + '</div>';
   document.getElementById('wks-grid').innerHTML = tiles;
 }
 
@@ -6346,7 +6419,7 @@ async function refreshBalance() {
 
 // Current billing cycle: March 13 – April 11 (will be configurable later)
 // ── APP VERSION ─────────────────────────────────────────────────────────────
-var APP_VERSION = 'v4.9.0';
+var APP_VERSION = 'v4.10.0';
 
 // ── QUOTE OF THE DAY ─────────────────────────────────────────────────────────
 var DAILY_QUOTES = [
