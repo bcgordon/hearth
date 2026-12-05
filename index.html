@@ -7033,15 +7033,7 @@ function renderDangerAlerts() {
       '<div class="danger-alert-body">' + near.slice(0, 3).map(function(x) { return md(x.date) + ' — drops to ' + fmt(x.low) + ' after ' + x.names.join(' + '); }).join('<br>') + '</div>';
     container.appendChild(div);
   }
-  if (later.length > 0 && near.length === 0) {
-    var div2 = document.createElement('div');
-    div2.className = 'danger-alert';
-    div2.style.background = 'var(--sun-bg)';
-    div2.style.borderColor = 'var(--sun)';
-    div2.innerHTML = '<div class="danger-alert-title" style="color:var(--sun-dim)">Upcoming low balance dates</div>' +
-      '<div class="danger-alert-body" style="color:var(--sun-dim)">Balance dips below $2k on: ' + later.slice(0, 3).map(function(x) { return md(x.date) + ' (' + fmt(x.low) + ')'; }).join(', ') + '</div>';
-    container.appendChild(div2);
-  }
+  // v4.10.2: the yellow 'Upcoming low balance dates' box is gone; the 12-month chart's day count does that job
 }
 
 // days the checking balance sits below FLOOR (a day counts when its lowest point is under), next 12 months
