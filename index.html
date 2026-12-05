@@ -2697,6 +2697,7 @@ function calcMin() { var f = document.getElementById('calc-float'); var m = f.cl
 // ═══ v4.6.4: VERSION HISTORY (Settings › Version history) ══════════════════
 // Newest first. Plain words, no household figures (this file is public).
 var VERSION_HISTORY = [
+  ['v4.10.1', 'Dec 5, 2026', ['Balance: the 12-month chart now says how many days checking dips below $2,000, with the dates and low point of each stretch, and a red day count on each month\u2019s bar.']],
   ['v4.10.0', 'Dec 4, 2026', ['Weekly leftovers and overspends now add up through the whole month instead of just the next week. Each month starts fresh, and when a month finishes under, the This week card offers to move the leftover to savings (or keep it in checking).']],
   ['v4.9.0', 'Dec 2, 2026', ['This week\u2019s total and its On track now count all everyday spending (everything that isn\u2019t a bill), with last week\u2019s leftover or overspend carried in and a Today line for what\u2019s left today. The group budgets below are unchanged.']],
   ['v4.8.4', 'Dec 2, 2026', ['A bill paid early (or late) can be moved to the day it really came out: tap it in History and choose the date. It can be moved back.']],
@@ -6420,7 +6421,7 @@ async function refreshBalance() {
 
 // Current billing cycle: March 13 – April 11 (will be configurable later)
 // ── APP VERSION ─────────────────────────────────────────────────────────────
-var APP_VERSION = 'v4.10.0';
+var APP_VERSION = 'v4.10.1';
 
 // ── QUOTE OF THE DAY ─────────────────────────────────────────────────────────
 var DAILY_QUOTES = [
@@ -7063,13 +7064,13 @@ function _lowDays() {
 }
 function renderLowDays(LD) {
   var box = document.getElementById('bal-lowdays'); if (!box) return;
-  var mode = window.LOWMOCK || 'A', md = function(d) { return ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()] + ' ' + d.getDate(); };
+  var md = function(d) { return ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()] + ' ' + d.getDate(); };
   var fmt = function(n) { return '$' + Math.round(n).toLocaleString('en-US'); };
-  if (mode === 'B') {
+  {
     if (!LD.total) { box.innerHTML = '<div style="padding:10px 12px;border-radius:8px;background:var(--surface2);font-size:15px;color:var(--grass-dim)"><b>0 days</b> below $2,000 in the next 12 months</div>'; return; }
     box.innerHTML = '<div style="display:flex;align-items:baseline;gap:10px;padding:10px 12px;border-radius:8px;background:var(--coral-bg);margin-bottom:4px"><b style="font-size:30px;color:var(--red)">' + LD.total + '</b><span style="font-size:15px;color:var(--text-2)">days below $2,000 in the next 12 months, in ' + LD.runs.length + ' stretch' + (LD.runs.length === 1 ? '' : 'es') + '</span></div>' +
       '<div style="font-size:14px;color:var(--text-3);line-height:1.7;padding:2px 4px">' + LD.runs.map(function(r) { var n = Math.round((r.to - r.from) / 86400000) + 1; return '<span style="white-space:nowrap"><b style="color:var(--red)">' + md(r.from) + (n > 1 ? '–' + (r.from.getMonth() === r.to.getMonth() ? r.to.getDate() : md(r.to)) : '') + '</b> · ' + n + ' day' + (n > 1 ? 's' : '') + ', low ' + fmt(r.lo) + '</span>'; }).join('<br>') + '</div>';
-  } else box.innerHTML = '';
+  }
 }
 function renderBalChart() {
   var barsEl = document.getElementById('bal-chart-bars');
@@ -7202,8 +7203,8 @@ function renderBalChart() {
       };
     })(mo.label, chkVal, savVal, earmarkVal, availVal, totalVal);
     barsEl.appendChild(bar);
-    var _ld = LD.months[mo.year + '-' + mo.month], _mode = window.LOWMOCK || 'A';
-    if (_ld && _ld.n && (_mode === 'A' || _mode === 'B')) {
+    var _ld = LD.months[mo.year + '-' + mo.month];
+    if (_ld && _ld.n) {
       var pin = document.createElement('div');
       pin.style.cssText = 'position:absolute;left:50%;transform:translateX(-50%);bottom:calc(100% + 3px);background:var(--red);color:#fff;font-size:12px;font-weight:700;line-height:1;padding:3px 4px;border-radius:9px;white-space:nowrap';
       pin.textContent = _ld.n + 'd';
@@ -7213,7 +7214,6 @@ function renderBalChart() {
     var lbl = document.createElement('div');
     lbl.className = 'chart-label';
     lbl.textContent = mo.label;
-    if (_mode === 'C') { lbl.innerHTML = mo.label + '<div style="font-size:13px;font-weight:700;color:' + (_ld && _ld.n ? 'var(--red)' : 'var(--text-3);opacity:.4') + '">' + (_ld && _ld.n ? _ld.n : '·') + '</div>'; }
     lbl.style.cursor = 'pointer';
     (function(barEl) {
       lbl.onclick = function(e) { barEl.onclick(e); };

@@ -16,7 +16,7 @@ This repo is **public**. Never commit household data, codes, balances, income fi
 beyond the publishable Supabase key already in `index.html`.
 
 ## Version
-Live: **v4.10.0** (Dec 4, 2026: weekly carry-over compounds through the month; month-end leftover can move to savings). Bump patch/minor from here unless BC names a version.
+Live: **v4.10.1** (Dec 5, 2026: days below $2,000 on the Balance chart). Bump patch/minor from here unless BC names a version.
 
 ## Standing rules
 1. **Propose or mock before building.** Build only after BC says **"build it and ship it"**.
@@ -178,6 +178,10 @@ Live: **v4.10.0** (Dec 4, 2026: weekly carry-over compounds through the month; m
   (`billOverrides` 'skip', drops its pending flag) and adds a one-time copy on the real date named
   "<name> (paid M/D)" with `movedFrom: {id, y, m, d}`; `unmoveBill` reverses it. Workflow for an early card bill:
   "charged early?" while pending → Move once it clears.
+- v4.10.1: **Days below $2,000** on Balance's 12-month chart (`_lowDays()`: walks `balProjection` day by day from today,
+  a day counts when its lowest point is under `FLOOR`; returns per-month counts, stretches and total). `renderLowDays` shows a
+  headline count + each stretch (dates, days, low) in `#bal-lowdays`; each month's bar gets a red "Nd" pin. The older
+  `renderDangerAlerts` boxes at the top stay.
 - The Camry loan is serviced by Royal Credit Union; due on the 3rd from Dec 2026 (the old bill ends Oct 2026).
 - Cycle dates and CC autopay schedule are partly hard-coded in `getScheduledEvents`.
 - Some older views (P&L, quarter tracker) count slightly differently from the dashboard
