@@ -16,7 +16,7 @@ This repo is **public**. Never commit household data, codes, balances, income fi
 beyond the publishable Supabase key already in `index.html`.
 
 ## Version
-Live: **v4.10.1** (Dec 5, 2026: days below $2,000 on the Balance chart). Bump patch/minor from here unless BC names a version.
+Live: **v4.10.2** (Dec 5, 2026: tidier This week card; day-based weekly amounts). Bump patch/minor from here unless BC names a version.
 
 ## Standing rules
 1. **Propose or mock before building.** Build only after BC says **"build it and ship it"**.
@@ -79,6 +79,11 @@ Live: **v4.10.1** (Dec 5, 2026: days below $2,000 on the Balance chart). Bump pa
   (`openLeftoverMove`: one-time `type:'save'` checking bill `leftover_<YYYY-MM>_<ts>` dated today + raises
   `record.funds[fund].bal`) or **Keep in checking**; `record.monthLeftover['YYYY-MM'] = {moved, fund, billId, ts}` or
   `{kept:true}`; `undoLeftover` reverses a move. BC (Dec 4): no floor on a zeroed-out week for now; soften later if needed.
+  **v4.10.2:** `_weekBase` and `_groupBase` are built **day by day** (each day = its month's target or category budget ÷ days
+  in that month), so spending exactly the weekly amount = exactly each calendar month's target. Card order: total → left for
+  the week + Today (`#wk-sentence`) → day bars → `#wk-action` (only the Move-to-savings prompt) → **What's counted** pill
+  (`wkDetailToggle`, `hft_wk_detail`; `#wk-detail`: this week's spend by group and by every other category, how the amount is
+  set, last month's result). BC: no standing red "plan short" warnings on the card (tried and dropped).
 - **Budget colours** (`_paceStatus`): red only when more than $1 past the budget; met or within $1
   is amber ("At budget"); otherwise green, or amber when ahead of pace.
 - **Dashboard pacing** and **Budget tab**: calendar month. Card bills are separate from the $3,500.
@@ -180,8 +185,8 @@ Live: **v4.10.1** (Dec 5, 2026: days below $2,000 on the Balance chart). Bump pa
   "charged early?" while pending → Move once it clears.
 - v4.10.1: **Days below $2,000** on Balance's 12-month chart (`_lowDays()`: walks `balProjection` day by day from today,
   a day counts when its lowest point is under `FLOOR`; returns per-month counts, stretches and total). `renderLowDays` shows a
-  headline count + each stretch (dates, days, low) in `#bal-lowdays`; each month's bar gets a red "Nd" pin. The older
-  `renderDangerAlerts` boxes at the top stay.
+  headline count + each stretch (dates, days, low) in `#bal-lowdays`; each month's bar gets a red "Nd" pin. v4.10.2: the yellow "Upcoming low
+  balance dates" box is gone (BC); the red next-30-days warning in `renderDangerAlerts` stays.
 - The Camry loan is serviced by Royal Credit Union; due on the 3rd from Dec 2026 (the old bill ends Oct 2026).
 - Cycle dates and CC autopay schedule are partly hard-coded in `getScheduledEvents`.
 - Some older views (P&L, quarter tracker) count slightly differently from the dashboard

@@ -2700,6 +2700,7 @@ function calcMin() { var f = document.getElementById('calc-float'); var m = f.cl
 // ═══ v4.6.4: VERSION HISTORY (Settings › Version history) ══════════════════
 // Newest first. Plain words, no household figures (this file is public).
 var VERSION_HISTORY = [
+  ['v4.10.2', 'Dec 5, 2026', ['This week is tidier: what\u2019s left for the week sits right under the total, then the day graph, and a What\u2019s counted pill opens the breakdown (every category counts toward On track, gas and subscriptions included).', 'Weekly amounts are now built day by day from each month\u2019s target, so spending exactly the weekly amount adds up to exactly the month\u2019s target.', 'Balance: the yellow low-balance box at the top is gone; the chart\u2019s day count covers it.']],
   ['v4.10.1', 'Dec 5, 2026', ['Balance: the 12-month chart now says how many days checking dips below $2,000, with the dates and low point of each stretch, and a red day count on each month\u2019s bar.']],
   ['v4.10.0', 'Dec 4, 2026', ['Weekly leftovers and overspends now add up through the whole month instead of just the next week. Each month starts fresh, and when a month finishes under, the This week card offers to move the leftover to savings (or keep it in checking).']],
   ['v4.9.0', 'Dec 2, 2026', ['This week\u2019s total and its On track now count all everyday spending (everything that isn\u2019t a bill), with last week\u2019s leftover or overspend carried in and a Today line for what\u2019s left today. The group budgets below are unchanged.']],
@@ -6450,7 +6451,7 @@ async function refreshBalance() {
 
 // Current billing cycle: March 13 – April 11 (will be configurable later)
 // ── APP VERSION ─────────────────────────────────────────────────────────────
-var APP_VERSION = 'v4.10.1';
+var APP_VERSION = 'v4.10.2';
 
 // ── QUOTE OF THE DAY ─────────────────────────────────────────────────────────
 var DAILY_QUOTES = [
