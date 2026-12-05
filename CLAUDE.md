@@ -16,7 +16,7 @@ This repo is **public**. Never commit household data, codes, balances, income fi
 beyond the publishable Supabase key already in `index.html`.
 
 ## Version
-Live: **v4.10.2** (Dec 5, 2026: tidier This week card; day-based weekly amounts). Bump patch/minor from here unless BC names a version.
+Live: **v4.10.3** (Dec 5, 2026: straddling weeks name the other month's days). Bump patch/minor from here unless BC names a version.
 
 ## Standing rules
 1. **Propose or mock before building.** Build only after BC says **"build it and ship it"**.
@@ -84,6 +84,8 @@ Live: **v4.10.2** (Dec 5, 2026: tidier This week card; day-based weekly amounts)
   the week + Today (`#wk-sentence`) → day bars → `#wk-action` (only the Move-to-savings prompt) → **What's counted** pill
   (`wkDetailToggle`, `hft_wk_detail`; `#wk-detail`: this week's spend by group and by every other category, how the amount is
   set, last month's result). BC: no standing red "plan short" warnings on the card (tried and dropped).
+  **v4.10.3:** in a week that straddles two months, `#wk-sentence` adds "Includes Mon Nov 30 ($29), before December
+  started…" (days of the week outside its month, up to today), so the week squares with the calendar-month card.
 - **Budget colours** (`_paceStatus`): red only when more than $1 past the budget; met or within $1
   is amber ("At budget"); otherwise green, or amber when ahead of pace.
 - **Dashboard pacing** and **Budget tab**: calendar month. Card bills are separate from the $3,500.
