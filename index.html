@@ -979,6 +979,7 @@ body.demo #ipad-sidebar { height: calc(100vh - 36px); }
     <span><span class="pace-big" id="wk-spent">$0</span> <span class="pace-of" id="wk-target"></span></span>
     <span class="pace-of" id="wk-day"></span>
   </div>
+  <div id="wk-makeup" style="font-size:13px;color:var(--text-3);line-height:1.6;margin-top:-4px"></div>
   <div class="wk-days" id="wk-days"></div>
   <div class="pace-sentence" id="wk-sentence"></div>
   <div class="pace-cats" id="wk-cats"></div>
@@ -3952,6 +3953,15 @@ function renderWeekly() {
   var daily = [];
   for (var i = 0; i < 7; i++) { var d = new Date(ws.getFullYear(), ws.getMonth(), ws.getDate() + i); daily.push(i <= dayIdx ? _everydayBetween(d, d) : null); }
   var spent = tot.spent;
+  // what makes up the total: the three groups, then every other category spent this week
+  var _mk = [], _inGroup = {};
+  tot.groups.forEach(function(r) { r.g.cats.forEach(function(c) { _inGroup[c] = 1; }); if (r.spent >= 0.5) _mk.push([r.g.name, r.spent]); });
+  var _other = {};
+  for (var _q = new Date(ws); _q <= today; _q = new Date(_q.getFullYear(), _q.getMonth(), _q.getDate() + 1)) {
+    loadEntries(getQuarterKeyForDate(_q)).forEach(function(e) { var t = new Date(e.ts); if (t.toDateString() !== _q.toDateString()) return; var c = e.cat || 'Other'; if (_inGroup[c]) return; var v = _paceEveryday(e); if (v) _other[c] = (_other[c] || 0) + v; });
+  }
+  Object.keys(_other).sort(function(a, b) { return _other[b] - _other[a]; }).forEach(function(c) { if (Math.abs(_other[c]) >= 0.5) _mk.push([c, _other[c]]); });
+  document.getElementById('wk-makeup').innerHTML = _mk.length ? 'Counts everything: ' + _mk.map(function(x) { return '<span style="white-space:nowrap">' + x[0] + ' <b style="color:var(--text-2)">' + fmt(x[1]) + '</b></span>'; }).join(' · ') : 'Counts everything that isn\u2019t a bill. Nothing spent yet this week.';
   var status = _paceStatus(spent, target, frac);
   var labels = { ok: 'On track', ahead: 'Ahead of pace', over: 'Over' };
   var rng = function(a, b) { return mnS[a.getMonth()] + ' ' + a.getDate() + '–' + (a.getMonth() === b.getMonth() ? '' : mnS[b.getMonth()] + ' ') + b.getDate(); };
@@ -3967,10 +3977,6 @@ function renderWeekly() {
     : '<b>' + fmt(left) + ' left</b> for ' + (daysLeft === 1 ? 'today' : daysLeft + ' days') + (daysLeft > 1 ? ', about <b>' + fmt(left / daysLeft) + ' a day</b>.' : '.');
   var _sbt = spent - (daily[dayIdx] || 0), _todayBud = Math.max(0, target - _sbt) / daysLeft, _todaySp = daily[dayIdx] || 0, _todayLeft = _todayBud - _todaySp;
   var _carryTxt = wn === 1 ? 'first week of the month, a fresh start' : Math.abs(tot.carry) < 1 ? 'nothing carried in from earlier ' + MN[mm.m] + ' weeks' : tot.carry > 0 ? fmt(tot.carry) + ' left over from earlier ' + MN[mm.m] + ' weeks added' : fmt(-tot.carry) + ' over in earlier ' + MN[mm.m] + ' weeks taken off';
-  // the month's plan: what's left after income − everyday target − bills − savings, if you spend exactly on budget
-  var _pl = _planFor(today.getFullYear(), today.getMonth()), _pk = Math.round(_pl.keep);
-  var _planHtml = '<div onclick="bottomNav(\'screen-budget\')" style="cursor:pointer;display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:9px 12px;border-radius:8px;margin-top:8px;font-size:14px;line-height:1.4;background:' + (_pk < 0 ? 'var(--coral-bg)' : 'var(--surface2)') + '"><span>' + MN[today.getMonth()] + '\u2019s plan, spending right on budget</span><b style="white-space:nowrap;color:' + (_pk < 0 ? 'var(--red)' : 'var(--grass-dim)') + '">' + (_pk < 0 ? fmt(-_pk) + ' short' : fmt(_pk) + ' to keep') + '</b></div>' +
-    (_pk < 0 ? '<div style="font-size:12px;color:var(--text-3);margin-top:4px">Bills and savings this month are bigger than the paychecks minus the ' + fmt(_pl.target) + ' target, so checking dips even on budget. Spending ' + fmt(-_pk) + ' under the target breaks even.</div>' : '');
   // last month's result: leftover can go to savings
   var pm = new Date(mm.y, mm.m - 1, 1), pY = pm.getFullYear(), pM = pm.getMonth(), PL = _monthLedger(pY, pM), pRec = record.monthLeftover && record.monthLeftover[_leftoverKey(pY, pM)], _loHtml = '';
   var _btn = 'style="padding:8px 12px;font-size:14px"';
@@ -3979,7 +3985,7 @@ function renderWeekly() {
   else if (!pRec && PL.done && PL.left <= -1 && wn === 1) _loHtml = '<div style="padding:9px 12px;border-radius:8px;background:var(--surface2);margin-top:8px;font-size:14px">' + MN[pM] + ' finished <b>' + fmt(-PL.left) + ' over</b>. ' + MN[mm.m] + ' starts fresh.</div>';
   document.getElementById('wk-sentence').innerHTML = sent +
     '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:9px 12px;border-radius:8px;background:var(--surface2);margin-top:8px;font-size:15px"><span><span style="font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--text-3)">Today</span> <b>' + fmt(_todaySp) + '</b> <span style="color:var(--text-3)">of ' + fmt(_todayBud) + '</span></span><b style="color:' + (_todayLeft < 0 ? 'var(--red)' : 'var(--grass-dim)') + '">' + (_todayLeft < 0 ? fmt(-_todayLeft) + ' over today' : fmt(_todayLeft) + ' left today') + '</b></div>' +
-    '<div style="font-size:12px;color:var(--text-3);margin-top:6px">All everyday spending (everything that isn\u2019t a bill): ' + fmt(tot.base) + ' a week from the ' + MN[mm.m] + ' target, ' + _carryTxt + '. The groups below are a closer look.</div>' + _planHtml + _loHtml;
+    '<div style="font-size:12px;color:var(--text-3);margin-top:6px">All everyday spending (everything that isn\u2019t a bill): ' + fmt(tot.base) + ' a week from the ' + MN[mm.m] + ' target, ' + _carryTxt + '.</div>' + _loHtml;
   // day bars
   var avg = target / 7, perDayLeft = daysLeft > 0 ? Math.max(0, left) / daysLeft : 0;
   var max = Math.max(avg * 1.6, Math.max.apply(null, daily.map(function(v) { return v || 0; })), 1), H = 78;
