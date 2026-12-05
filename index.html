@@ -1426,6 +1426,7 @@ body.demo #ipad-sidebar { height: calc(100vh - 36px); }
 
   <div class="card" style="margin-bottom:12px">
     <div class="section-head">12-month projected balance</div>
+    <div id="bal-lowdays"></div>
     <div class="bal-chart">
       <div class="chart-bar-wrap" id="bal-chart-bars"></div>
       <div class="chart-labels" id="bal-chart-labels"></div>
@@ -7042,11 +7043,40 @@ function renderDangerAlerts() {
   }
 }
 
+// days the checking balance sits below FLOOR (a day counts when its lowest point is under), next 12 months
+function _lowDays() {
+  var today = new Date(); today.setHours(0,0,0,0);
+  var ev = balProjection.filter(function(p) { return p.date >= today; }).sort(function(a, b) { return a.date - b.date; });
+  var f = ev[0], bal = f ? f.balance + (f.type === 'in' ? -f.amt : f.amt) : 0;
+  var months = {}, runs = [], run = null, i = 0, end = new Date(today.getFullYear(), today.getMonth() + 12, 1);
+  for (var d = new Date(today); d < end; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) {
+    var lo = bal, names = [];
+    while (i < ev.length && ev[i].date.toDateString() === d.toDateString()) { bal = ev[i].balance; if (bal < lo) lo = bal; names.push(ev[i].name); i++; }
+    var k = d.getFullYear() + '-' + d.getMonth(); if (!months[k]) months[k] = { n: 0, lo: Infinity };
+    if (lo < FLOOR) {
+      months[k].n++; months[k].lo = Math.min(months[k].lo, lo);
+      if (!run) { run = { from: new Date(d), to: new Date(d), lo: lo, why: names[names.length - 1] || '' }; runs.push(run); }
+      run.to = new Date(d); run.lo = Math.min(run.lo, lo);
+    } else run = null;
+  }
+  return { months: months, runs: runs, total: runs.reduce(function(t, r) { return t + Math.round((r.to - r.from) / 86400000) + 1; }, 0) };
+}
+function renderLowDays(LD) {
+  var box = document.getElementById('bal-lowdays'); if (!box) return;
+  var mode = window.LOWMOCK || 'A', md = function(d) { return ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()] + ' ' + d.getDate(); };
+  var fmt = function(n) { return '$' + Math.round(n).toLocaleString('en-US'); };
+  if (mode === 'B') {
+    if (!LD.total) { box.innerHTML = '<div style="padding:10px 12px;border-radius:8px;background:var(--surface2);font-size:15px;color:var(--grass-dim)"><b>0 days</b> below $2,000 in the next 12 months</div>'; return; }
+    box.innerHTML = '<div style="display:flex;align-items:baseline;gap:10px;padding:10px 12px;border-radius:8px;background:var(--coral-bg);margin-bottom:4px"><b style="font-size:30px;color:var(--red)">' + LD.total + '</b><span style="font-size:15px;color:var(--text-2)">days below $2,000 in the next 12 months, in ' + LD.runs.length + ' stretch' + (LD.runs.length === 1 ? '' : 'es') + '</span></div>' +
+      '<div style="font-size:14px;color:var(--text-3);line-height:1.7;padding:2px 4px">' + LD.runs.map(function(r) { var n = Math.round((r.to - r.from) / 86400000) + 1; return '<span style="white-space:nowrap"><b style="color:var(--red)">' + md(r.from) + (n > 1 ? '–' + (r.from.getMonth() === r.to.getMonth() ? r.to.getDate() : md(r.to)) : '') + '</b> · ' + n + ' day' + (n > 1 ? 's' : '') + ', low ' + fmt(r.lo) + '</span>'; }).join('<br>') + '</div>';
+  } else box.innerHTML = '';
+}
 function renderBalChart() {
   var barsEl = document.getElementById('bal-chart-bars');
   var labelsEl = document.getElementById('bal-chart-labels');
   barsEl.innerHTML = '';
   labelsEl.innerHTML = '';
+  var LD = _lowDays(); renderLowDays(LD);
 
   // Get min checking balance per month — rolling 12 months from current month
   var months = [];
@@ -7172,10 +7202,18 @@ function renderBalChart() {
       };
     })(mo.label, chkVal, savVal, earmarkVal, availVal, totalVal);
     barsEl.appendChild(bar);
+    var _ld = LD.months[mo.year + '-' + mo.month], _mode = window.LOWMOCK || 'A';
+    if (_ld && _ld.n && (_mode === 'A' || _mode === 'B')) {
+      var pin = document.createElement('div');
+      pin.style.cssText = 'position:absolute;left:50%;transform:translateX(-50%);bottom:calc(100% + 3px);background:var(--red);color:#fff;font-size:12px;font-weight:700;line-height:1;padding:3px 4px;border-radius:9px;white-space:nowrap';
+      pin.textContent = _ld.n + 'd';
+      bar.appendChild(pin);
+    }
 
     var lbl = document.createElement('div');
     lbl.className = 'chart-label';
     lbl.textContent = mo.label;
+    if (_mode === 'C') { lbl.innerHTML = mo.label + '<div style="font-size:13px;font-weight:700;color:' + (_ld && _ld.n ? 'var(--red)' : 'var(--text-3);opacity:.4') + '">' + (_ld && _ld.n ? _ld.n : '·') + '</div>'; }
     lbl.style.cursor = 'pointer';
     (function(barEl) {
       lbl.onclick = function(e) { barEl.onclick(e); };
