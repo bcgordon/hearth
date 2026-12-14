@@ -16,7 +16,7 @@ This repo is **public**. Never commit household data, codes, balances, income fi
 beyond the publishable Supabase key already in `index.html`.
 
 ## Version
-Live: **v4.11.1** (Dec 14, 2026: BB unemployment checks). Bump patch/minor from here unless BC names a version.
+Live: **v4.11.2** (Dec 14, 2026: BB date boxes fixed). Bump patch/minor from here unless BC names a version.
 
 ## Standing rules
 1. **Propose or mock before building.** Build only after BC says **"build it and ship it"**.
@@ -202,6 +202,9 @@ Live: **v4.11.1** (Dec 14, 2026: BB unemployment checks). Bump patch/minor from 
   Net monthly = weekly × 52/12 × (1 − tax); checks start at lastDay (or today) + severance weeks (severance assumed to cover
   those weeks, no waiting week) and run uiWeeks weeks; savings at the end = savings − (gap − net) × months (a surplus is
   assumed saved); then floor(that ÷ gap) more months → "next job should start by".
+  **v4.11.2:** BB date inputs use `bbDate` (save without re-render; only 20xx dates) + `onblur="renderBareBones()"`. Re-rendering
+  on `change` threw the field away mid-typing (a part-typed year like 0002 is already a valid date). Don't re-render on a
+  date input's change anywhere.
 - The Camry loan is serviced by Royal Credit Union; due on the 3rd from Dec 2026 (the old bill ends Oct 2026).
 - Cycle dates and CC autopay schedule are partly hard-coded in `getScheduledEvents`.
 - Some older views (P&L, quarter tracker) count slightly differently from the dashboard

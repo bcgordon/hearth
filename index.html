@@ -2540,6 +2540,9 @@ function _bbThreeCheckMonths(payday) {
   return order.filter(function(k) { return count[k] >= 3; }).slice(0, 2).map(function(k) { var a = k.split('-'); return new Date(+a[0], +a[1], 1); });
 }
 function openBareBones() { ipadNav('screen-bb'); }
+// v4.11.2: dates save quietly while being typed (a part-typed year like 0002 is already a valid date, and
+// re-rendering on it threw the field away mid-edit); the screen redraws on blur. Only years 2000–2099 are saved.
+function bbDate(key, val) { if (val && !/^20\d\d-\d\d-\d\d$/.test(val)) return; var st = _bbState(); st[key] = val; _bbSave(st); }
 function bbSet(key, val) { var st = _bbState(); st[key] = val; _bbSave(st); renderBareBones(); }
 function bbToggle(id) {
   var st = _bbState(), y = new Date().getFullYear(), m = new Date().getMonth();
@@ -2602,7 +2605,7 @@ function renderBareBones() {
   h += '<div class="card"><span class="bb-label">What-if inputs</span>' +
     inp('pay', who + '’s paycheck', 'paycheck', '/check', st.paycheck) +
     '<div class="bb-in"><label for="bb-freq">' + who + ' gets paid</label><select id="bb-freq" onchange="bbSet(\'freq\', this.value)">' + [['biweekly','Every 2 weeks'],['semimonthly','Twice a month'],['monthly','Monthly']].map(function(o) { return '<option value="' + o[0] + '"' + (st.freq === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>' +
-    (st.freq === 'biweekly' ? '<div class="bb-in"><label for="bb-payday">Next payday</label><input id="bb-payday" type="date" value="' + esc(st.payday) + '" onchange="bbSet(\'payday\', this.value)"></div>' : '') +
+    (st.freq === 'biweekly' ? '<div class="bb-in"><label for="bb-payday">Next payday</label><input id="bb-payday" type="date" value="' + esc(st.payday) + '" onchange="bbDate(\'payday\', this.value)" onblur="renderBareBones()"></div>' : '') +
     inp('health', 'Health insurance add-on', 'health', '/mo', st.health) +
     inp('gro', 'Groceries', 'groceriesWeek', '/week', st.groceriesWeek) +
     inp('gas', 'Gas', 'gas', '/mo', st.gas) +
@@ -2615,7 +2618,7 @@ function renderBareBones() {
     inp('uiweeks', 'Weeks of benefits', 'uiWeeks', 'weeks', st.uiWeeks) +
     inp('uitax', 'Tax withheld', 'uiTax', '%', st.uiTax) +
     inp('uisev', 'Severance', 'uiSevWeeks', 'weeks', st.uiSevWeeks) +
-    '<div class="bb-in"><label for="bb-lastday">Last day of work</label><input id="bb-lastday" type="date" value="' + esc(st.lastDay) + '" onchange="bbSet(\'lastDay\', this.value)"></div>' +
+    '<div class="bb-in"><label for="bb-lastday">Last day of work</label><input id="bb-lastday" type="date" value="' + esc(st.lastDay) + '" onchange="bbDate(\'lastDay\', this.value)" onblur="renderBareBones()"></div>' +
     '<p style="margin:8px 0 0;font-size:15px;color:var(--text-3)">Check your real weekly amount with the calculator at uimn.org. Severance delays the first check by the weeks it covers.</p>';
   else h += '<p class="bb-sub" style="margin:8px 0 0">Turn on to see how long unemployment checks and savings carry the gap.</p>';
   h += '</div>';
@@ -2924,6 +2927,7 @@ function calcMin() { var f = document.getElementById('calc-float'); var m = f.cl
 // ═══ v4.6.4: VERSION HISTORY (Settings › Version history) ══════════════════
 // Newest first. Plain words, no household figures (this file is public).
 var VERSION_HISTORY = [
+  ['v4.11.2', 'Dec 14, 2026', ['Bare bones: the date boxes (next payday, last day of work) no longer jump away while you type the year.']],
   ['v4.11.1', 'Dec 14, 2026', ['Bare bones: “If I’m laid off” adds unemployment checks (weekly benefit, weeks, tax withheld, severance, last day) and shows how long the checks and savings carry the gap, and when the next job should start.']],
   ['v4.11.0', 'Dec 14, 2026', ['New: BB (bare bones), next to Calm on the Dashboard. A what-if screen: life on one income with only the essential bills plus groceries and gas, the monthly gap, and what a next job would need to pay, take-home and before taxes. Tag bills Essential or Optional and change the inputs; nothing else in Hearth changes.']],
   ['v4.10.3', 'Dec 5, 2026', ['In a week that straddles two months, This week names the days from the other month, so it squares with the month card.']],
@@ -6683,7 +6687,7 @@ async function refreshBalance() {
 
 // Current billing cycle: March 13 – April 11 (will be configurable later)
 // ── APP VERSION ─────────────────────────────────────────────────────────────
-var APP_VERSION = 'v4.11.1';
+var APP_VERSION = 'v4.11.2';
 
 // ── QUOTE OF THE DAY ─────────────────────────────────────────────────────────
 var DAILY_QUOTES = [
