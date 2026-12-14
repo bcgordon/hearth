@@ -16,7 +16,7 @@ This repo is **public**. Never commit household data, codes, balances, income fi
 beyond the publishable Supabase key already in `index.html`.
 
 ## Version
-Live: **v4.11.2** (Dec 14, 2026: BB date boxes fixed). Bump patch/minor from here unless BC names a version.
+Live: **v4.11.3** (Dec 14, 2026: BB target job). Bump patch/minor from here unless BC names a version.
 
 ## Standing rules
 1. **Propose or mock before building.** Build only after BC says **"build it and ship it"**.
@@ -205,6 +205,9 @@ Live: **v4.11.2** (Dec 14, 2026: BB date boxes fixed). Bump patch/minor from her
   **v4.11.2:** BB date inputs use `bbDate` (save without re-render; only 20xx dates) + `onblur="renderBareBones()"`. Re-rendering
   on `change` threw the field away mid-typing (a part-typed year like 0002 is already a valid date). Don't re-render on a
   date input's change anywhere.
+  **v4.11.3: Target job** (card after What-if inputs; block in the answer card before If I'm laid off). `config.bb` adds
+  `targetLow, targetHigh` (/year, before taxes; one alone = a single figure). Take-home = salary × (1 − taxRate) ÷ 12; room =
+  take-home − the AVERAGE month's gap; then whether the Optional bills' monthly total fits in the room.
 - The Camry loan is serviced by Royal Credit Union; due on the 3rd from Dec 2026 (the old bill ends Oct 2026).
 - Cycle dates and CC autopay schedule are partly hard-coded in `getScheduledEvents`.
 - Some older views (P&L, quarter tracker) count slightly differently from the dashboard
