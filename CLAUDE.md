@@ -16,7 +16,7 @@ This repo is **public**. Never commit household data, codes, balances, income fi
 beyond the publishable Supabase key already in `index.html`.
 
 ## Version
-Live: **v4.10.3** (Dec 5, 2026: straddling weeks name the other month's days). Bump patch/minor from here unless BC names a version.
+Live: **v4.11.0** (Dec 14, 2026: BB, the bare bones what-if screen). Bump patch/minor from here unless BC names a version.
 
 ## Standing rules
 1. **Propose or mock before building.** Build only after BC says **"build it and ship it"**.
@@ -189,6 +189,14 @@ Live: **v4.10.3** (Dec 5, 2026: straddling weeks name the other month's days). B
   a day counts when its lowest point is under `FLOOR`; returns per-month counts, stretches and total). `renderLowDays` shows a
   headline count + each stretch (dates, days, low) in `#bal-lowdays`; each month's bar gets a red "Nd" pin. v4.10.2: the yellow "Upcoming low
   balance dates" box is gone (BC); the red next-30-days warning in `renderDangerAlerts` stays.
+- v4.11.0: **BB (bare bones)** (`openBareBones`, `#screen-bb`, `renderBareBones`; pill `.bb-open` next to Calm, sidebar
+  "Bare bones"). Spec: claude.ai doc "Hearth BB button spec". What-if only: it READS bills/overrides/fund balances and
+  WRITES ONLY `record.config.bb` = `{partnerName, paycheck, freq (biweekly|semimonthly|monthly), payday, health,
+  groceriesWeek, gas, taxRate, savings, lines:[{name,amt}], essentialIds, defaults}` (`defaults` = the household's starting
+  values, used by Reset; no figures in code: `_bbGeneric()` is zeros + category budgets). Bills counted (`_bbBills`): type out,
+  monthly/quarterly/annual/weekly, active this month, not deleted, no "→" or allowance; monthly = this month's occurrences via
+  `_billAmtOn` (so one-month overrides count); quarterly ÷3, annual ÷12, weekly ×52÷12. Gap = bare month − pay (×26÷12, or
+  2/3 checks via the Average/Two-check/Three-check switch); gross = gap ÷ (1 − tax) × 12 to the $100; runway = savings ÷ gap.
 - The Camry loan is serviced by Royal Credit Union; due on the 3rd from Dec 2026 (the old bill ends Oct 2026).
 - Cycle dates and CC autopay schedule are partly hard-coded in `getScheduledEvents`.
 - Some older views (P&L, quarter tracker) count slightly differently from the dashboard

@@ -821,6 +821,40 @@ body.demo #ipad-sidebar { height: calc(100vh - 36px); }
 .set-seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 12px 0; }
 .set-seg button { font-family: var(--font); font-size: 15px; padding: 9px 4px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface2); color: var(--text-2); }
 .set-seg button.on { border-color: var(--sky); color: var(--sky); background: var(--sky-bg); font-weight: 700; }
+
+/* ══ BARE BONES (v4.11.0) ═════════════════════════════════════════════ */
+.bb-open { font-family: var(--font); font-size: 15px; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; padding: 7px 16px; border-radius: 999px; border: 1.5px solid var(--sun); background: var(--surface); color: var(--text-2); cursor: pointer; }
+.bb-open svg { width: 20px; height: 20px; }
+.bb { font-size: 18px; line-height: 1.45; color: var(--text); }
+.bb-title-wide { display: none; font-size: 26px; font-weight: 700; margin: 0 0 14px; color: var(--sky); }
+@media (min-width: 768px) { .bb-title-wide { display: block; } }
+.bb-banner { margin: 0 0 16px; padding: 12px 14px; border: 1px dashed var(--sky); border-radius: 6px; font-size: 16px; color: var(--sky); text-align: center; }
+.bb .card { margin-bottom: 16px; }
+.bb-label { display: block; font-size: 14px; letter-spacing: .14em; text-transform: uppercase; color: var(--text-3); margin-bottom: 6px; }
+.bb-big { font-size: 48px; font-weight: 700; line-height: 1.1; color: var(--text); font-variant-numeric: tabular-nums; }
+.bb-mid { font-size: 26px; font-weight: 700; color: var(--text); margin-top: 10px; font-variant-numeric: tabular-nums; }
+.bb-sub { font-size: 18px; color: var(--text-2); }
+.bb-switch { display: grid; grid-template-columns: 1fr 1fr 1fr; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; margin-bottom: 8px; }
+.bb-switch button { font-family: var(--font); font-size: 15px; padding: 0 4px; min-height: 52px; border: none; background: var(--surface); color: var(--text-2); cursor: pointer; }
+.bb-switch button + button { border-left: 1px solid var(--border); }
+.bb-switch button.on { background: var(--sky-dim); color: var(--surface); font-weight: 700; }
+.bb-note { font-size: 16px; color: var(--text-3); margin: 0 4px 16px; }
+.bb-row { display: flex; justify-content: space-between; gap: 10px; font-size: 18px; padding: 4px 0; font-variant-numeric: tabular-nums; }
+.bb-row.total { font-size: 20px; font-weight: 700; border-top: 1px solid var(--border); padding-top: 12px; margin-top: 6px; }
+.bb-in { display: flex; align-items: center; gap: 10px; margin: 10px 0; }
+.bb-in label, .bb-in .lbl { flex: 1; font-size: 17px; color: var(--text-2); }
+.bb-in input, .bb-in select { width: 118px; box-sizing: border-box; font-family: var(--font); font-size: 19px; color: var(--text); text-align: right; padding: 10px; min-height: 46px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface2); }
+.bb-in select { width: 170px; text-align: left; font-size: 17px; }
+.bb-in input[type=date] { width: 170px; font-size: 17px; text-align: left; }
+.bb-in .unit { width: 50px; font-size: 15px; color: var(--text-3); }
+.bb-bill { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--border); }
+.bb-bill .nm { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 17px; }
+.bb-bill .nm small { font-size: 16px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.bb-bill.off .nm { color: var(--text-3); }
+.bb-tag { font-family: var(--font); font-size: 15px; padding: 8px 12px; min-height: 44px; min-width: 112px; border-radius: 999px; border: 1.5px solid var(--border); background: transparent; color: var(--text-3); cursor: pointer; }
+.bb-tag.on { background: var(--grass-dim); border-color: var(--grass-dim); color: var(--surface); font-weight: 700; }
+.bb-line input { font-family: var(--font); font-size: 17px; padding: 8px; min-height: 44px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface2); color: var(--text); box-sizing: border-box; }
+.bb-link { background: none; border: none; font-family: var(--font); font-size: 16px; color: var(--sky); text-decoration: underline; cursor: pointer; padding: 10px 0; min-height: 44px; }
 </style>
 </head>
 <body>
@@ -841,6 +875,7 @@ body.demo #ipad-sidebar { height: calc(100vh - 36px); }
     <button class="nav-btn sb-minor" id="nav-settings" onclick="ipadNav('screen-settings')">Settings</button>
     <button class="nav-btn sb-minor" id="nav-calc" onclick="calcOpen()">Calculator</button>
     <button class="nav-btn sb-minor" onclick="openCalm()">Calm</button>
+    <button class="nav-btn sb-minor" id="nav-bb" onclick="openBareBones()">Bare bones</button>
   </div>
   <div class="sb-glance" id="sb-glance"></div>
   <div style="display:none"><span id="sb-budget"></span><span id="sb-spent"></span><span id="sb-remaining"></span><button id="nav-add"></button></div>
@@ -968,7 +1003,7 @@ body.demo #ipad-sidebar { height: calc(100vh - 36px); }
 </div>
 <button id="dash-add" class="btn btn-coral btn-full" style="padding:17px;margin:2px 0 14px;font-size:18px" onclick="showScreen('screen-add')">+ Add expense</button>
 <div id="quote-of-day" style="padding:10px 16px 2px;font-size:14px;color:var(--text-3);font-style:italic;text-align:center;line-height:1.5"></div>
-<div style="text-align:center;margin:6px 0 12px"><button class="calm-open" onclick="openCalm()"><img src="hearth-mark.png?v=443" alt="" class="hearth-mark"> Calm</button></div>
+<div style="text-align:center;margin:6px 0 12px;display:flex;justify-content:center;gap:12px;flex-wrap:wrap"><button class="calm-open" onclick="openCalm()"><img src="hearth-mark.png?v=443" alt="" class="hearth-mark"> Calm</button><button class="bb-open" onclick="openBareBones()" aria-label="BB, bare bones month"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg>BB</button></div>
 <!-- This week (v4.1.0) -->
 <div class="card card-sky" id="wk-card" style="margin-bottom:12px;display:flex;flex-direction:column;gap:10px">
   <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
@@ -1323,6 +1358,13 @@ body.demo #ipad-sidebar { height: calc(100vh - 36px); }
 <span style="font-size:17px;font-weight:600;color:var(--sky)">Subscriptions</span>
 </div>
 <div id="subs-content"></div>
+</div>
+<div id="screen-bb" class="screen">
+<div class="back-row">
+<button class="back-btn" onclick="showScreen('screen-main')" aria-label="Back to Dashboard">&#8592;</button>
+<span style="font-size:20px;font-weight:700;color:var(--sky)">Bare bones</span>
+</div>
+<div id="bb-content" class="bb"></div>
 </div>
 <div id="screen-funds" class="screen">
   <div class="back-row">
@@ -1823,6 +1865,7 @@ async function showScreen(id) {
   if (id === 'screen-history') { if (historyView !== 'cccycle' && historyView !== 'category' && historyView !== 'type' && historyView !== 'pl' && historyView !== 'reports' && historyView !== 'register' && historyView !== 'cycles') { historyQOffset = 0; historyMonthOffset = 0; historyView = 'register'; regMonthOffset = 0; regFilter = 'all'; regSearch = ''; } document.getElementById('hist-view-q').className = 'pill' + (historyView === 'quarter' ? ' sel-e' : ''); document.getElementById('hist-view-m').className = 'pill' + (historyView === 'month' ? ' sel-e' : ''); var ccP = document.getElementById('hist-view-cc'); if (ccP) ccP.className = 'pill' + (historyView === 'cccycle' ? ' sel-n' : ''); var plP = document.getElementById('hist-view-pl'); if (plP) plP.className = 'pill' + (historyView === 'pl' ? ' sel-e' : ''); var rpP = document.getElementById('hist-view-rep'); if (rpP) rpP.className = 'pill' + (historyView === 'reports' ? ' sel-e' : ''); _histPills(historyView); if (historyView === 'pl') { _restoreHistoryChrome(); renderPLView(); } else if (historyView === 'reports') { renderReportsView(); } else if (historyView === 'register') { renderRegister(); } else if (historyView === 'cycles') { renderCycles(); } else { _restoreHistoryChrome(); historyNav(0); } }
   if (id === 'screen-budget') { renderBudgetScreen(); }
   if (id === 'screen-subs') { renderSubscriptions(); }
+  if (id === 'screen-bb') { renderBareBones(); }
   if (id === 'screen-versions') { renderVersions(); }
   if (id === 'screen-settings') {
     updateSyncBadge();
@@ -2407,6 +2450,145 @@ function setTextSize(t) { try { localStorage.setItem('hft_text', t); } catch (e)
 applyTextSize();
 
 // ── CALM (v4.6.6) ─────────────────────────────────────────────────────────
+// ══ BARE BONES (v4.11.0) ══════════════════════════════════════════════════
+// A what-if view: life on the partner's income alone, with only essential bills plus groceries and gas.
+// Reads bills, overrides and fund balances; the ONLY thing it writes is record.config.bb.
+// No household figures here: the household's own defaults live in config.bb.defaults.
+var bbView = 'avg';
+function _bbGeneric() {
+  var gro = 0, gas = 0, n = new Date();
+  try { gro = (getMonthCatBudget('Groceries', n.getFullYear(), n.getMonth()) || 0) * 12 / 52; gas = getMonthCatBudget('Gas & transit', n.getFullYear(), n.getMonth()) || 0; } catch (e) {}
+  return { partnerName: 'Partner', paycheck: 0, freq: 'biweekly', payday: '', health: 0, groceriesWeek: Math.round(gro), gas: Math.round(gas), taxRate: 25, savings: '', lines: [], essentialIds: null };
+}
+function _bbState() {
+  var c = (record && record.config) || {};
+  var b = c.bb;
+  if (!b) b = _bbGeneric();
+  var g = _bbGeneric();
+  Object.keys(g).forEach(function(k) { if (b[k] === undefined) b[k] = g[k]; });
+  return b;
+}
+var _bbSaveT = null;
+function _bbSave(st) {
+  if (!record) return;
+  if (!record.config) record.config = {};
+  var defs = record.config.bb && record.config.bb.defaults;
+  if (defs && !st.defaults) st.defaults = defs;
+  record.config.bb = st;
+  clearTimeout(_bbSaveT);
+  _bbSaveT = setTimeout(function() { cloudSet(record); }, 400);
+}
+var _BB_FREQ = { monthly: 1, quarterly: 1 / 3, annual: 1 / 12, weekly: 52 / 12 };
+function _bbBills(y, m) {
+  var from = new Date(y, m, 1), to = new Date(y, m + 1, 0, 23, 59, 59), out = [];
+  var deleted = (record && record.deletedBills) || [];
+  getAllBills().forEach(function(b) {
+    if (b.type !== 'out' || !_BB_FREQ[b.freq] || !(b.amt > 0) || b.isFundTransfer) return;
+    if (deleted.indexOf(b.id) !== -1) return;
+    if (/→/.test(b.name || '') || /allowance/i.test(b.name || '')) return;
+    if (b.startYear !== undefined && b.startMonth !== undefined && b.startYear !== null && new Date(b.startYear, b.startMonth, 1) > from) return;
+    if (b.endYear !== undefined && b.endMonth !== undefined && b.endYear !== null && new Date(b.endYear, b.endMonth + 1, 0) < from) return;
+    var mo;
+    if (b.freq === 'monthly') { mo = 0; getBillOccurrencesInRange(b, from, to).forEach(function(d) { mo += _billAmtOn(b, d); }); }
+    else mo = b.amt * _BB_FREQ[b.freq];
+    out.push({ id: b.id, name: b.name, mo: Math.round(mo * 100) / 100, freq: b.freq });
+  });
+  out.sort(function(a, b) { return b.mo - a.mo; });
+  return out;
+}
+function _bbDefaultEssential(name) { return /mortgage|rent\b|loan|energy|electric|water|utilit|phone|mobile|internet|comcast|xfinity|insurance|tabs|recycl|trash|garbage/i.test(name) && !/life insurance/i.test(name); }
+function _bbNum(v) { var n = parseFloat(String(v).replace(/[^0-9.\-]/g, '')); return isNaN(n) ? 0 : n; }
+function _bbCalc(st, y, m) {
+  var bills = _bbBills(y, m), ess = st.essentialIds;
+  if (!ess) ess = bills.filter(function(b) { return _bbDefaultEssential(b.name); }).map(function(b) { return b.id; });
+  var essBills = bills.filter(function(b) { return ess.indexOf(b.id) !== -1; }), optBills = bills.filter(function(b) { return ess.indexOf(b.id) === -1; });
+  var billsMo = essBills.reduce(function(t, b) { return t + b.mo; }, 0);
+  var linesMo = (st.lines || []).reduce(function(t, l) { return t + _bbNum(l.amt); }, 0);
+  var gro = _bbNum(st.groceriesWeek) * 52 / 12, gas = _bbNum(st.gas), health = _bbNum(st.health);
+  var bare = billsMo + linesMo + health + gro + gas;
+  var pay = _bbNum(st.paycheck), mult = st.freq === 'monthly' ? 1 : st.freq === 'semimonthly' ? 2 : (bbView === 'two' ? 2 : bbView === 'three' ? 3 : 26 / 12);
+  var inc = pay * mult, gap = bare - inc, tax = Math.min(90, Math.max(0, _bbNum(st.taxRate))) / 100;
+  var gross = gap > 0 ? Math.round(gap / (1 - tax) * 12 / 100) * 100 : 0;
+  var sav = st.savings === '' || st.savings === null || st.savings === undefined ? null : _bbNum(st.savings);
+  return { ess: ess, essBills: essBills, optBills: optBills, billsMo: billsMo, linesMo: linesMo, gro: gro, gas: gas, health: health, bare: bare, inc: inc, gap: gap, gross: gross, runway: sav !== null && gap > 0 ? Math.floor(sav / gap) : null, sav: sav };
+}
+function _bbThreeCheckMonths(payday) {
+  if (!payday) return [];
+  var p = new Date(payday + 'T12:00:00'); if (isNaN(p)) return [];
+  var today = new Date(); today.setHours(0, 0, 0, 0);
+  while (p < today) p = new Date(p.getFullYear(), p.getMonth(), p.getDate() + 14);
+  var count = {}, order = [];
+  for (var i = 0; i < 60; i++) { var d = new Date(p.getFullYear(), p.getMonth(), p.getDate() + 14 * i), k = d.getFullYear() + '-' + d.getMonth(); if (!count[k]) { count[k] = 0; order.push(k); } count[k]++; }
+  return order.filter(function(k) { return count[k] >= 3; }).slice(0, 2).map(function(k) { var a = k.split('-'); return new Date(+a[0], +a[1], 1); });
+}
+function openBareBones() { ipadNav('screen-bb'); }
+function bbSet(key, val) { var st = _bbState(); st[key] = val; _bbSave(st); renderBareBones(); }
+function bbToggle(id) {
+  var st = _bbState(), y = new Date().getFullYear(), m = new Date().getMonth();
+  if (!st.essentialIds) st.essentialIds = _bbCalc(st, y, m).ess.slice();
+  var i = st.essentialIds.indexOf(id); if (i === -1) st.essentialIds.push(id); else st.essentialIds.splice(i, 1);
+  _bbSave(st); renderBareBones();
+}
+function bbLine(i, key, val) { var st = _bbState(); st.lines = st.lines || []; if (key === 'remove') st.lines.splice(i, 1); else if (key === 'add') st.lines.push({ name: '', amt: '' }); else st.lines[i][key] = val; _bbSave(st); renderBareBones(); }
+function bbFillSavings() { var t = 0; FUND_DEFS.forEach(function(f) { t += getFundBalance(f.id); }); bbSet('savings', Math.round(t)); }
+async function bbReset() {
+  if (!(await hConfirm('Reset Bare bones?', 'Every input and bill tag goes back to its starting value. Nothing outside this screen changes.', 'Reset'))) return;
+  var cur = (record.config && record.config.bb) || {}, defs = cur.defaults;
+  var st = JSON.parse(JSON.stringify(defs || _bbGeneric())); if (defs) st.defaults = defs;
+  record.config.bb = st; clearTimeout(_bbSaveT); await cloudSet(record); renderBareBones(); toast('Back to the starting values');
+}
+function renderBareBones() {
+  var box = document.getElementById('bb-content'); if (!box || !record) return;
+  var st = _bbState(), now = new Date(), y = now.getFullYear(), m = now.getMonth();
+  var MN = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  if (st.freq !== 'biweekly') bbView = 'avg';
+  var c = _bbCalc(st, y, m), who = String(st.partnerName || 'Partner').replace(/</g, '&lt;');
+  var f0 = function(n) { return '$' + Math.round(n).toLocaleString('en-US'); };
+  var f2 = function(n) { return '$' + (Math.round(n * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+  var esc = function(t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'); };
+  var h = '<h1 class="bb-title-wide">Bare bones</h1><p class="bb-banner">What-if view. Nothing here changes your budget.</p>';
+  // the answer
+  h += '<div class="card">';
+  if (c.gap <= 0) h += '<span class="bb-label">The bare-bones month</span><div class="bb-mid" style="margin-top:0">' + who + '’s pay covers the bare-bones month.</div><div class="bb-sub">' + f0(-c.gap) + ' a month to spare.</div>';
+  else h += '<span class="bb-label">Your next job needs to pay</span><div class="bb-big">' + f0(c.gap) + '</div><div class="bb-sub">a month, take-home</div><div class="bb-mid">about ' + f0(c.gross) + ' a year</div><div class="bb-sub">before taxes (at ' + _bbNum(st.taxRate) + '%)</div>';
+  if (c.runway !== null) h += '<div class="bb-sub" style="margin-top:10px">Savings of ' + f0(c.sav) + ' would last about <b>' + c.runway + ' month' + (c.runway === 1 ? '' : 's') + '</b> with no new job.</div>';
+  h += '</div>';
+  if (st.freq === 'biweekly') {
+    h += '<div class="bb-switch" role="group" aria-label="Which month to show">' + [['avg','Average'],['two','Two-check'],['three','Three-check']].map(function(v) { return '<button class="' + (bbView === v[0] ? 'on' : '') + '" aria-pressed="' + (bbView === v[0]) + '" onclick="bbView=\'' + v[0] + '\';renderBareBones()">' + v[1] + '</button>'; }).join('') + '</div>';
+    var tc = _bbThreeCheckMonths(st.payday), sv = bbView;
+    bbView = 'two'; var g2 = _bbCalc(st, y, m).gap; bbView = 'three'; var g3 = _bbCalc(st, y, m).gap; bbView = sv;
+    h += '<p class="bb-note">Two-check months: gap ' + f0(Math.max(0, g2)) + '. Three-check months: gap ' + f0(Math.max(0, g3)) + '. ' + (tc.length ? 'Next three-check months: ' + tc.map(function(d) { return MN[d.getMonth()] + ' ' + d.getFullYear(); }).join(' and ') + '.' : 'Add ' + who + '’s next payday below to see which months get three checks.') + '</p>';
+  }
+  // how it adds up
+  h += '<div class="card"><span class="bb-label">How it adds up · ' + MN[m] + '</span>' +
+    '<div class="bb-row"><span>Bare-bones month</span><span>' + f2(c.bare) + '</span></div>' +
+    '<div class="bb-row"><span>' + who + '’s pay</span><span>− ' + f2(c.inc) + '</span></div>' +
+    '<div class="bb-row total" style="color:' + (c.gap > 0 ? 'var(--red)' : 'var(--grass-dim)') + '"><span>' + (c.gap > 0 ? 'Monthly gap' : 'To spare') + '</span><span>' + f2(Math.abs(c.gap)) + '</span></div>' +
+    '<p style="margin:8px 0 0;font-size:15px;color:var(--text-3)">Bare bones = essential bills ' + f2(c.billsMo + c.linesMo) + ' + health ' + f2(c.health) + ' + groceries ' + f2(c.gro) + ' + gas ' + f2(c.gas) + '</p></div>';
+  // inputs
+  var inp = function(id, label, key, unit, val) { return '<div class="bb-in"><label for="bb-' + id + '">' + label + '</label><input id="bb-' + id + '" type="text" inputmode="decimal" value="' + esc(val) + '" onkeydown="if(event.key===\'Enter\'){event.preventDefault();this.blur();}" onchange="bbSet(\'' + key + '\', this.value === \'\' ? \'\' : _bbNum(this.value))"><span class="unit">' + unit + '</span></div>'; };
+  h += '<div class="card"><span class="bb-label">What-if inputs</span>' +
+    inp('pay', who + '’s paycheck', 'paycheck', '/check', st.paycheck) +
+    '<div class="bb-in"><label for="bb-freq">' + who + ' gets paid</label><select id="bb-freq" onchange="bbSet(\'freq\', this.value)">' + [['biweekly','Every 2 weeks'],['semimonthly','Twice a month'],['monthly','Monthly']].map(function(o) { return '<option value="' + o[0] + '"' + (st.freq === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>' +
+    (st.freq === 'biweekly' ? '<div class="bb-in"><label for="bb-payday">Next payday</label><input id="bb-payday" type="date" value="' + esc(st.payday) + '" onchange="bbSet(\'payday\', this.value)"></div>' : '') +
+    inp('health', 'Health insurance add-on', 'health', '/mo', st.health) +
+    inp('gro', 'Groceries', 'groceriesWeek', '/week', st.groceriesWeek) +
+    inp('gas', 'Gas', 'gas', '/mo', st.gas) +
+    inp('tax', 'Taxes and deductions', 'taxRate', '%', st.taxRate) +
+    inp('sav', 'Savings on hand', 'savings', '', st.savings) +
+    '<button class="bb-link" onclick="bbFillSavings()">Fill savings from my funds</button></div>';
+  // essential bills
+  var billRow = function(b, on) { return '<div class="bb-bill' + (on ? '' : ' off') + '"><span class="nm">' + esc(b.name) + '<small>' + f2(b.mo) + '/mo' + (b.freq !== 'monthly' ? ' (' + b.freq + ')' : '') + '</small></span><button class="bb-tag' + (on ? ' on' : '') + '" aria-pressed="' + on + '" onclick="bbToggle(\'' + esc(b.id) + '\')">' + (on ? 'Essential' : 'Optional') + '</button></div>'; };
+  h += '<div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><span class="bb-label">Essential bills</span><b style="font-variant-numeric:tabular-nums">' + f2(c.billsMo + c.linesMo) + '/mo</b></div>' +
+    c.essBills.map(function(b) { return billRow(b, true); }).join('') +
+    (st.lines || []).map(function(l, i) { return '<div class="bb-bill bb-line" style="flex-wrap:wrap"><input aria-label="Line name" value="' + esc(l.name) + '" placeholder="Name" style="flex:1 1 100%;min-width:0" onchange="bbLine(' + i + ',\'name\',this.value)"><span class="nm" style="flex-direction:row;align-items:center;gap:6px">$<input aria-label="Monthly amount" inputmode="decimal" value="' + esc(l.amt) + '" placeholder="0" style="width:110px;text-align:right" onchange="bbLine(' + i + ',\'amt\',_bbNum(this.value))"><small>/mo</small></span><button class="bb-tag" aria-label="Remove ' + esc(l.name || 'this line') + '" onclick="bbLine(' + i + ',\'remove\')">Remove</button></div>'; }).join('') +
+    '<button class="btn btn-ghost" style="margin-top:10px;padding:12px 18px;font-size:17px" onclick="bbLine(0,\'add\')">+ Add a line</button></div>';
+  // optional
+  h += '<div class="card"><span class="bb-label">Optional, left out</span>' + (c.optBills.length ? c.optBills.map(function(b) { return billRow(b, false); }).join('') : '<p class="bb-sub">None.</p>') + '</div>';
+  h += '<div style="text-align:center"><button class="bb-link" onclick="bbReset()">Reset to defaults</button></div>';
+  h += '<p style="font-size:14px;color:var(--text-3);text-align:center;margin:6px 0 20px">Estimates for planning. The tax rate is a rough stand-in, not a tax calculation.</p>';
+  box.innerHTML = h;
+}
 function openCalm() {
   var c = document.getElementById('calm'); if (!c) return;
   c.querySelectorAll('.calm-halo, .calm-breath span, .calm-flame-wrap, .calm-glow, .calm-piggy, .calm-puff').forEach(function(el) { el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; });
@@ -2700,6 +2882,7 @@ function calcMin() { var f = document.getElementById('calc-float'); var m = f.cl
 // ═══ v4.6.4: VERSION HISTORY (Settings › Version history) ══════════════════
 // Newest first. Plain words, no household figures (this file is public).
 var VERSION_HISTORY = [
+  ['v4.11.0', 'Dec 14, 2026', ['New: BB (bare bones), next to Calm on the Dashboard. A what-if screen: life on one income with only the essential bills plus groceries and gas, the monthly gap, and what a next job would need to pay, take-home and before taxes. Tag bills Essential or Optional and change the inputs; nothing else in Hearth changes.']],
   ['v4.10.3', 'Dec 5, 2026', ['In a week that straddles two months, This week names the days from the other month, so it squares with the month card.']],
   ['v4.10.2', 'Dec 5, 2026', ['This week is tidier: what\u2019s left for the week sits right under the total, then the day graph, and a What\u2019s counted pill opens the breakdown (every category counts toward On track, gas and subscriptions included).', 'Weekly amounts are now built day by day from each month\u2019s target, so spending exactly the weekly amount adds up to exactly the month\u2019s target.', 'Balance: the yellow low-balance box at the top is gone; the chart\u2019s day count covers it.']],
   ['v4.10.1', 'Dec 5, 2026', ['Balance: the 12-month chart now says how many days checking dips below $2,000, with the dates and low point of each stretch, and a red day count on each month\u2019s bar.']],
@@ -6457,7 +6640,7 @@ async function refreshBalance() {
 
 // Current billing cycle: March 13 – April 11 (will be configurable later)
 // ── APP VERSION ─────────────────────────────────────────────────────────────
-var APP_VERSION = 'v4.10.3';
+var APP_VERSION = 'v4.11.0';
 
 // ── QUOTE OF THE DAY ─────────────────────────────────────────────────────────
 var DAILY_QUOTES = [
