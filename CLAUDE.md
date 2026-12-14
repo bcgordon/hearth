@@ -16,7 +16,7 @@ This repo is **public**. Never commit household data, codes, balances, income fi
 beyond the publishable Supabase key already in `index.html`.
 
 ## Version
-Live: **v4.11.0** (Dec 14, 2026: BB, the bare bones what-if screen). Bump patch/minor from here unless BC names a version.
+Live: **v4.11.1** (Dec 14, 2026: BB unemployment checks). Bump patch/minor from here unless BC names a version.
 
 ## Standing rules
 1. **Propose or mock before building.** Build only after BC says **"build it and ship it"**.
@@ -197,6 +197,11 @@ Live: **v4.11.0** (Dec 14, 2026: BB, the bare bones what-if screen). Bump patch/
   monthly/quarterly/annual/weekly, active this month, not deleted, no "→" or allowance; monthly = this month's occurrences via
   `_billAmtOn` (so one-month overrides count); quarterly ÷3, annual ÷12, weekly ×52÷12. Gap = bare month − pay (×26÷12, or
   2/3 checks via the Average/Two-check/Three-check switch); gross = gap ÷ (1 − tax) × 12 to the $100; runway = savings ÷ gap.
+  **v4.11.1: If I'm laid off** (`_bbUI`, `.bb-ui` block in the answer card; inputs card after What-if inputs). `config.bb` adds
+  `uiOn, uiWeekly, uiWeeks (26), uiTax (15%), uiSevWeeks, lastDay`. Uses the AVERAGE month's gap whatever the switch shows.
+  Net monthly = weekly × 52/12 × (1 − tax); checks start at lastDay (or today) + severance weeks (severance assumed to cover
+  those weeks, no waiting week) and run uiWeeks weeks; savings at the end = savings − (gap − net) × months (a surplus is
+  assumed saved); then floor(that ÷ gap) more months → "next job should start by".
 - The Camry loan is serviced by Royal Credit Union; due on the 3rd from Dec 2026 (the old bill ends Oct 2026).
 - Cycle dates and CC autopay schedule are partly hard-coded in `getScheduledEvents`.
 - Some older views (P&L, quarter tracker) count slightly differently from the dashboard

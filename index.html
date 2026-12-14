@@ -828,6 +828,7 @@ body.demo #ipad-sidebar { height: calc(100vh - 36px); }
 .bb { font-size: 18px; line-height: 1.45; color: var(--text); }
 .bb-title-wide { display: none; font-size: 26px; font-weight: 700; margin: 0 0 14px; color: var(--sky); }
 @media (min-width: 768px) { .bb-title-wide { display: block; } }
+.bb-ui { margin-top: 16px; padding-top: 14px; border-top: 1px dashed var(--border, rgba(0,0,0,.2)); }
 .bb-banner { margin: 0 0 16px; padding: 12px 14px; border: 1px dashed var(--sky); border-radius: 6px; font-size: 16px; color: var(--sky); text-align: center; }
 .bb .card { margin-bottom: 16px; }
 .bb-label { display: block; font-size: 14px; letter-spacing: .14em; text-transform: uppercase; color: var(--text-3); margin-bottom: 6px; }
@@ -2458,7 +2459,7 @@ var bbView = 'avg';
 function _bbGeneric() {
   var gro = 0, gas = 0, n = new Date();
   try { gro = (getMonthCatBudget('Groceries', n.getFullYear(), n.getMonth()) || 0) * 12 / 52; gas = getMonthCatBudget('Gas & transit', n.getFullYear(), n.getMonth()) || 0; } catch (e) {}
-  return { partnerName: 'Partner', paycheck: 0, freq: 'biweekly', payday: '', health: 0, groceriesWeek: Math.round(gro), gas: Math.round(gas), taxRate: 25, savings: '', lines: [], essentialIds: null };
+  return { partnerName: 'Partner', paycheck: 0, freq: 'biweekly', payday: '', health: 0, groceriesWeek: Math.round(gro), gas: Math.round(gas), taxRate: 25, savings: '', lines: [], essentialIds: null, uiOn: false, uiWeekly: 0, uiWeeks: 26, uiTax: 15, uiSevWeeks: 0, lastDay: '' };
 }
 function _bbState() {
   var c = (record && record.config) || {};
@@ -2512,6 +2513,23 @@ function _bbCalc(st, y, m) {
   var sav = st.savings === '' || st.savings === null || st.savings === undefined ? null : _bbNum(st.savings);
   return { ess: ess, essBills: essBills, optBills: optBills, billsMo: billsMo, linesMo: linesMo, gro: gro, gas: gas, health: health, bare: bare, inc: inc, gap: gap, gross: gross, runway: sav !== null && gap > 0 ? Math.floor(sav / gap) : null, sav: sav };
 }
+// v4.11.1: unemployment checks. Runway uses the average month's gap. Severance weeks are assumed to cover
+// themselves (no savings drawn); checks start the week after and run uiWeeks weeks. No waiting week.
+function _bbUI(st, y, m) {
+  var sv = bbView; bbView = 'avg'; var c = _bbCalc(st, y, m); bbView = sv;
+  var wk = _bbNum(st.uiWeekly), weeks = Math.max(0, Math.round(_bbNum(st.uiWeeks))), tax = Math.min(90, Math.max(0, _bbNum(st.uiTax))) / 100;
+  var moGross = wk * 52 / 12, moNet = moGross * (1 - tax), during = c.gap - moNet;
+  var start = st.lastDay ? new Date(st.lastDay + 'T12:00:00') : new Date(); if (isNaN(start)) start = new Date();
+  start.setHours(12, 0, 0, 0);
+  var first = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 7 * Math.max(0, Math.round(_bbNum(st.uiSevWeeks))));
+  var end = new Date(first.getFullYear(), first.getMonth(), first.getDate() + 7 * weeks);
+  var months = weeks * 7 / (365.25 / 12), savEnd = null, after = null, jobBy = null;
+  if (c.sav !== null) {
+    savEnd = c.sav - during * months;
+    if (c.gap > 0) { after = Math.max(0, Math.floor(savEnd / c.gap)); jobBy = new Date(end.getFullYear(), end.getMonth() + after, 1); }
+  }
+  return { c: c, wk: wk, weeks: weeks, tax: tax, moGross: moGross, moNet: moNet, during: during, first: first, end: end, months: months, savEnd: savEnd, after: after, jobBy: jobBy, total: wk * weeks * (1 - tax) };
+}
 function _bbThreeCheckMonths(payday) {
   if (!payday) return [];
   var p = new Date(payday + 'T12:00:00'); if (isNaN(p)) return [];
@@ -2552,6 +2570,20 @@ function renderBareBones() {
   if (c.gap <= 0) h += '<span class="bb-label">The bare-bones month</span><div class="bb-mid" style="margin-top:0">' + who + '’s pay covers the bare-bones month.</div><div class="bb-sub">' + f0(-c.gap) + ' a month to spare.</div>';
   else h += '<span class="bb-label">Your next job needs to pay</span><div class="bb-big">' + f0(c.gap) + '</div><div class="bb-sub">a month, take-home</div><div class="bb-mid">about ' + f0(c.gross) + ' a year</div><div class="bb-sub">before taxes (at ' + _bbNum(st.taxRate) + '%)</div>';
   if (c.runway !== null) h += '<div class="bb-sub" style="margin-top:10px">Savings of ' + f0(c.sav) + ' would last about <b>' + c.runway + ' month' + (c.runway === 1 ? '' : 's') + '</b> with no new job.</div>';
+  if (st.uiOn && c.gap > 0) {
+    var u = _bbUI(st, y, m), MS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    var fd = function(d) { return MS[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear(); };
+    h += '<div class="bb-ui"><span class="bb-label">If I’m laid off</span>';
+    if (!(u.wk > 0)) h += '<div class="bb-sub">Add the weekly benefit under “If I’m laid off” below.</div>';
+    else {
+      h += '<div class="bb-mid" style="margin-top:2px">' + f0(u.moNet) + ' a month</div><div class="bb-sub">from unemployment, after ' + Math.round(u.tax * 100) + '% withheld</div>';
+      h += '<div class="bb-sub" style="margin-top:8px">' + (u.during <= 0 ? 'That covers the gap with <b>' + f0(-u.during) + ' a month</b> to spare.' : 'That leaves <b>' + f0(u.during) + ' a month</b> still short.') + '</div>';
+      h += '<div class="bb-sub" style="margin-top:8px">Checks from about <b>' + fd(u.first) + '</b> to <b>' + fd(u.end) + '</b> (' + u.weeks + ' weeks' + (_bbNum(st.uiSevWeeks) > 0 ? ', after ' + Math.round(_bbNum(st.uiSevWeeks)) + ' weeks of severance' : '') + ').</div>';
+      if (u.savEnd === null) h += '<div class="bb-sub" style="margin-top:8px">Add savings on hand below to see how long it lasts after that.</div>';
+      else h += '<div class="bb-sub" style="margin-top:8px">Savings would be about <b>' + f0(Math.max(0, u.savEnd)) + '</b> when the checks stop' + (u.during < 0 ? ' (if the extra is saved)' : '') + ', enough for about <b>' + u.after + ' more month' + (u.after === 1 ? '' : 's') + '</b>. The next job should start by <b>' + MN[u.jobBy.getMonth()] + ' ' + u.jobBy.getFullYear() + '</b>.</div>';
+    }
+    h += '</div>';
+  }
   h += '</div>';
   if (st.freq === 'biweekly') {
     h += '<div class="bb-switch" role="group" aria-label="Which month to show">' + [['avg','Average'],['two','Two-check'],['three','Three-check']].map(function(v) { return '<button class="' + (bbView === v[0] ? 'on' : '') + '" aria-pressed="' + (bbView === v[0]) + '" onclick="bbView=\'' + v[0] + '\';renderBareBones()">' + v[1] + '</button>'; }).join('') + '</div>';
@@ -2577,6 +2609,16 @@ function renderBareBones() {
     inp('tax', 'Taxes and deductions', 'taxRate', '%', st.taxRate) +
     inp('sav', 'Savings on hand', 'savings', '', st.savings) +
     '<button class="bb-link" onclick="bbFillSavings()">Fill savings from my funds</button></div>';
+  // v4.11.1 unemployment
+  h += '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="bb-label" style="margin:0">If I’m laid off</span><button class="bb-tag' + (st.uiOn ? ' on' : '') + '" aria-pressed="' + !!st.uiOn + '" onclick="bbSet(\'uiOn\',' + !st.uiOn + ')">' + (st.uiOn ? 'On' : 'Off') + '</button></div>';
+  if (st.uiOn) h += inp('uiwk', 'Weekly benefit', 'uiWeekly', '/week', st.uiWeekly) +
+    inp('uiweeks', 'Weeks of benefits', 'uiWeeks', 'weeks', st.uiWeeks) +
+    inp('uitax', 'Tax withheld', 'uiTax', '%', st.uiTax) +
+    inp('uisev', 'Severance', 'uiSevWeeks', 'weeks', st.uiSevWeeks) +
+    '<div class="bb-in"><label for="bb-lastday">Last day of work</label><input id="bb-lastday" type="date" value="' + esc(st.lastDay) + '" onchange="bbSet(\'lastDay\', this.value)"></div>' +
+    '<p style="margin:8px 0 0;font-size:15px;color:var(--text-3)">Check your real weekly amount with the calculator at uimn.org. Severance delays the first check by the weeks it covers.</p>';
+  else h += '<p class="bb-sub" style="margin:8px 0 0">Turn on to see how long unemployment checks and savings carry the gap.</p>';
+  h += '</div>';
   // essential bills
   var billRow = function(b, on) { return '<div class="bb-bill' + (on ? '' : ' off') + '"><span class="nm">' + esc(b.name) + '<small>' + f2(b.mo) + '/mo' + (b.freq !== 'monthly' ? ' (' + b.freq + ')' : '') + '</small></span><button class="bb-tag' + (on ? ' on' : '') + '" aria-pressed="' + on + '" onclick="bbToggle(\'' + esc(b.id) + '\')">' + (on ? 'Essential' : 'Optional') + '</button></div>'; };
   h += '<div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><span class="bb-label">Essential bills</span><b style="font-variant-numeric:tabular-nums">' + f2(c.billsMo + c.linesMo) + '/mo</b></div>' +
@@ -2882,6 +2924,7 @@ function calcMin() { var f = document.getElementById('calc-float'); var m = f.cl
 // ═══ v4.6.4: VERSION HISTORY (Settings › Version history) ══════════════════
 // Newest first. Plain words, no household figures (this file is public).
 var VERSION_HISTORY = [
+  ['v4.11.1', 'Dec 14, 2026', ['Bare bones: “If I’m laid off” adds unemployment checks (weekly benefit, weeks, tax withheld, severance, last day) and shows how long the checks and savings carry the gap, and when the next job should start.']],
   ['v4.11.0', 'Dec 14, 2026', ['New: BB (bare bones), next to Calm on the Dashboard. A what-if screen: life on one income with only the essential bills plus groceries and gas, the monthly gap, and what a next job would need to pay, take-home and before taxes. Tag bills Essential or Optional and change the inputs; nothing else in Hearth changes.']],
   ['v4.10.3', 'Dec 5, 2026', ['In a week that straddles two months, This week names the days from the other month, so it squares with the month card.']],
   ['v4.10.2', 'Dec 5, 2026', ['This week is tidier: what\u2019s left for the week sits right under the total, then the day graph, and a What\u2019s counted pill opens the breakdown (every category counts toward On track, gas and subscriptions included).', 'Weekly amounts are now built day by day from each month\u2019s target, so spending exactly the weekly amount adds up to exactly the month\u2019s target.', 'Balance: the yellow low-balance box at the top is gone; the chart\u2019s day count covers it.']],
@@ -6640,7 +6683,7 @@ async function refreshBalance() {
 
 // Current billing cycle: March 13 – April 11 (will be configurable later)
 // ── APP VERSION ─────────────────────────────────────────────────────────────
-var APP_VERSION = 'v4.11.0';
+var APP_VERSION = 'v4.11.1';
 
 // ── QUOTE OF THE DAY ─────────────────────────────────────────────────────────
 var DAILY_QUOTES = [
