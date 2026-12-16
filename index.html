@@ -856,6 +856,31 @@ body.demo #ipad-sidebar { height: calc(100vh - 36px); }
 .bb-tag.on { background: var(--grass-dim); border-color: var(--grass-dim); color: var(--surface); font-weight: 700; }
 .bb-line input { font-family: var(--font); font-size: 17px; padding: 8px; min-height: 44px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface2); color: var(--text); box-sizing: border-box; }
 .bb-link { background: none; border: none; font-family: var(--font); font-size: 16px; color: var(--sky); text-decoration: underline; cursor: pointer; padding: 10px 0; min-height: 44px; }
+/* ══ PLANNING (v4.12.0) */
+.pl { padding-top: 12px; }
+.pl-title { font-size: 26px; font-weight: 700; margin: 0 0 14px; color: var(--sky); }
+.pl .bb-tag { min-width: 72px; padding: 8px 10px; }
+.pl-amt { font-variant-numeric: tabular-nums; font-size: 17px; }
+.pl-name { width: 100% !important; text-align: left !important; margin-top: 6px; }
+.pl-bar { display: flex; height: 18px; border-radius: 9px; overflow: hidden; margin: 10px 0 6px; border: 1px solid var(--border); background: var(--surface2); }
+.pl-bar span { display: block; height: 100%; }
+.k { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: middle; }
+.pl-hsa { background: #5b8fd6; } .pl-fund { background: #7cc4a8; } .pl-chk { background: #e8c66a; }
+.pl-todo { background: repeating-linear-gradient(45deg, #f1dcae, #f1dcae 5px, transparent 5px, transparent 10px); }
+.pl-amber { color: #a8690f; } .pl-ok { color: var(--grass-dim); }
+:root[data-theme="dark"] .pl-amber { color: #f0b860; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .pl-amber { color: #f0b860; } }
+.pl-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 15px; color: var(--text-2); }
+.pl-months { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; align-items: end; min-height: 130px; margin-top: 12px; }
+.pl-months div { text-align: center; font-size: 13px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.pl-months i { display: block; background: #7cc4a8; border-radius: 4px 4px 0 0; margin: 0 3px 4px; }
+.pl-months i.none { background: var(--border); }
+.pl-item { display: block; width: 100%; text-align: left; background: none; border: none; border-top: 1px solid var(--border); padding: 12px 0; font-family: var(--font); color: var(--text); cursor: pointer; }
+.pl-row { display: flex; justify-content: space-between; gap: 10px; font-size: 18px; }
+.pl-row small { display: block; font-size: 15px; color: var(--text-2); }
+.pl-row b { font-variant-numeric: tabular-nums; }
+.pl-way { font-size: 17px; padding: 10px 12px; margin-top: 8px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface2); }
+.pl-btn { display: block; width: 100%; margin-top: 12px; padding: 13px; min-height: 50px; font-family: var(--font); font-size: 18px; font-weight: 700; color: var(--text); background: var(--surface); border: 2px solid var(--sky); border-radius: 10px; cursor: pointer; }
 </style>
 </head>
 <body>
@@ -869,6 +894,7 @@ body.demo #ipad-sidebar { height: calc(100vh - 36px); }
     <button class="nav-btn" id="nav-balance" onclick="ipadNav('screen-balance')">Balance</button>
     <button class="nav-btn" id="nav-budget" onclick="ipadNav('screen-budget')">Budget</button>
     <button class="nav-btn" id="nav-history" onclick="ipadNav('screen-history')">History</button>
+    <button class="nav-btn" id="nav-plan" onclick="openPlanning()">Planning</button>
     <div class="sidebar-divider"></div>
     <button class="nav-btn sb-minor" id="nav-funds" onclick="ipadNav('screen-funds')">Sinking funds</button>
     <button class="nav-btn sb-minor" id="nav-bills" onclick="ipadNav('screen-bills')">Bills &amp; income</button>
@@ -928,6 +954,10 @@ body.demo #ipad-sidebar { height: calc(100vh - 36px); }
   <button class="bottom-nav-btn" id="bn-budget" onclick="bottomNav('screen-budget')">
     <span class="bn-icon">📊</span>
     <span>Budget</span>
+  </button>
+  <button class="bottom-nav-btn" id="bn-plan" onclick="planOpenId=null;bottomNav('screen-plan')">
+    <span class="bn-icon">🗓️</span>
+    <span>Plan</span>
   </button>
   <button class="bottom-nav-btn" id="bn-history" onclick="bottomNav('screen-history')">
     <span class="bn-icon">📋</span>
@@ -1359,6 +1389,9 @@ body.demo #ipad-sidebar { height: calc(100vh - 36px); }
 <span style="font-size:17px;font-weight:600;color:var(--sky)">Subscriptions</span>
 </div>
 <div id="subs-content"></div>
+</div>
+<div id="screen-plan" class="screen">
+<div id="plan-content" class="bb pl"></div>
 </div>
 <div id="screen-bb" class="screen">
 <div class="back-row">
@@ -1848,7 +1881,7 @@ async function cloudSet(data) {
 let record = null;
 
 async function showScreen(id) {
-  var _bnMap = { 'screen-main':'bn-main','screen-balance':'bn-balance','screen-budget':'bn-budget','screen-history':'bn-history','screen-settings':'bn-settings' };
+  var _bnMap = { 'screen-main':'bn-main','screen-balance':'bn-balance','screen-budget':'bn-budget','screen-history':'bn-history','screen-settings':'bn-settings','screen-plan':'bn-plan' };
   if (_bnMap[id]) document.querySelectorAll('.bottom-nav-btn').forEach(function(b) { b.classList.toggle('active', b.id === _bnMap[id]); });
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   document.getElementById(id).classList.add('active');
@@ -1867,6 +1900,7 @@ async function showScreen(id) {
   if (id === 'screen-budget') { renderBudgetScreen(); }
   if (id === 'screen-subs') { renderSubscriptions(); }
   if (id === 'screen-bb') { renderBareBones(); }
+  if (id === 'screen-plan') { await refreshBalance(); renderPlan(); }
   if (id === 'screen-versions') { renderVersions(); }
   if (id === 'screen-settings') {
     updateSyncBadge();
@@ -2651,6 +2685,198 @@ function renderBareBones() {
   h += '<p style="font-size:14px;color:var(--text-3);text-align:center;margin:6px 0 20px">Estimates for planning. The tax rate is a rough stand-in, not a tax calculation.</p>';
   box.innerHTML = h;
 }
+// ══ PLANNING (v4.12.0) ══════════════════════════════════════════════════════
+// Planned big expenses (record.plans) and what will be there to pay them: HSA (record.config.hsa, entered by hand),
+// sinking funds (balance now + their monthly save bills up to the date) and checking room (the lowest forecast
+// balance from that date through the next 6 months, above FLOOR). Plans are what-ifs; "Add to forecast" writes
+// one-time bills: the checking part (plus anything still to find) from checking, the fund part marked fund-covered.
+// Earlier plans use up a source first (plans are taken in date order).
+var planOpenId = null;
+var _PL_DEFAULT_FUNDS = ['hc_sf_med', 'hc_sf_big'];
+var _plSaveT = null;
+function _plSave() { clearTimeout(_plSaveT); _plSaveT = setTimeout(function() { cloudSet(record); }, 400); }
+function _plList() { if (!record.plans) record.plans = []; return record.plans; }
+function _plGet(id) { return _plList().filter(function(p) { return p.id === id; })[0]; }
+function _plHsa() { var c = record.config || (record.config = {}); if (!c.hsa) c.hsa = { bal: '', monthly: '' }; return c.hsa; }
+function _plDate(s) { if (!s || !/^20\d\d-\d\d-\d\d$/.test(s)) return null; var d = new Date(s + 'T12:00:00'); return isNaN(d) ? null : d; }
+function _plMonths(a, b) { return Math.max(0, (b.getFullYear() - a.getFullYear()) * 12 + b.getMonth() - a.getMonth()); }
+function _plRoom(D) {
+  var today = new Date(); today.setHours(0, 0, 0, 0);
+  var ev = balProjection.filter(function(p) { return p.date >= today; }).sort(function(a, b) { return a.date - b.date; });
+  if (!ev.length) return 0;
+  var f = ev[0], start = f.balance + (f.type === 'in' ? -f.amt : f.amt);
+  var d0 = new Date(D.getFullYear(), D.getMonth(), D.getDate()), end = new Date(D.getFullYear(), D.getMonth() + 6, D.getDate());
+  ev.forEach(function(e) { if (e.date < d0) start = e.balance; });
+  var lo = start; ev.forEach(function(e) { if (e.date >= d0 && e.date < end && e.balance < lo) lo = e.balance; });
+  return Math.max(0, lo - FLOOR);
+}
+function _plFundGrowth(fid, to) {
+  var today = new Date(); today.setHours(0, 0, 0, 0); var add = 0;
+  getAllBills().forEach(function(b) {
+    if (b.id !== fid || b.type !== 'save') return;
+    getBillOccurrencesInRange(b, today, new Date(to.getFullYear(), to.getMonth(), to.getDate(), 23, 59, 59)).forEach(function(d) { add += _billAmtOn(b, d); });
+  });
+  return add;
+}
+function _plAlloc() {
+  var today = new Date(); today.setHours(0, 0, 0, 0);
+  var hsa = _plHsa(), used = { hsa: 0, chk: 0 }, res = {};
+  FUND_DEFS.forEach(function(f) { used[f.id] = 0; });
+  var ps = _plList().slice().sort(function(a, b) { var x = _plDate(a.date), y = _plDate(b.date); return (x ? x.getTime() : 9e15) - (y ? y.getTime() : 9e15); });
+  ps.forEach(function(p) {
+    var D = _plDate(p.date), cost = _bbNum(p.cost), r = { hsa: 0, funds: {}, fundAvail: {}, chk: 0, find: 0, hsaAvail: 0, room: 0, ok: !!(D && cost > 0) };
+    res[p.id] = r; if (!r.ok) return;
+    var when = D < today ? today : D;
+    r.hsaAvail = Math.max(0, _bbNum(hsa.bal) + _bbNum(hsa.monthly) * _plMonths(today, when) - used.hsa);
+    FUND_DEFS.forEach(function(f) { r.fundAvail[f.id] = Math.max(0, getFundBalance(f.id) + _plFundGrowth(f.id, when) - used[f.id]); });
+    r.room = Math.max(0, _plRoom(when) - used.chk);
+    if (p.added && p.added.split) {
+      var s = p.added.split; r.hsa = s.hsa || 0; r.funds = s.funds || {}; r.chk = s.chk || 0; r.find = s.find || 0;
+      used.hsa += r.hsa; Object.keys(r.funds).forEach(function(k) { used[k] = (used[k] || 0) + r.funds[k]; });
+      return; // its checking part is already in the forecast, so the room already reflects it
+    }
+    var left = cost;
+    if (p.useHsa !== false) { r.hsa = Math.min(left, r.hsaAvail); left -= r.hsa; used.hsa += r.hsa; }
+    (p.funds || []).forEach(function(fid) { if (r.fundAvail[fid] === undefined) return; var t = Math.min(left, r.fundAvail[fid]); if (t > 0) { r.funds[fid] = t; left -= t; used[fid] += t; } });
+    if (p.useChecking !== false) { r.chk = Math.min(left, r.room); left -= r.chk; used.chk += r.chk; }
+    r.find = Math.max(0, left);
+  });
+  return res;
+}
+function _plFundsTotal(r) { var t = 0; Object.keys(r.funds || {}).forEach(function(k) { t += r.funds[k]; }); return t; }
+function _plBar(cost, r) {
+  var c = Math.max(cost, 1), w = function(v) { return (Math.max(0, v) / c * 100).toFixed(1) + '%'; };
+  return '<div class="pl-bar"><span class="pl-hsa" style="width:' + w(r.hsa) + '"></span><span class="pl-fund" style="width:' + w(_plFundsTotal(r)) + '"></span><span class="pl-chk" style="width:' + w(r.chk) + '"></span><span class="pl-todo" style="width:' + w(r.find) + '"></span></div>';
+}
+function openPlanning() { planOpenId = null; ipadNav('screen-plan'); }
+function planOpen(id) { planOpenId = id; renderPlan(); try { window.scrollTo(0, 0); } catch (e) {} }
+function planNew() {
+  var p = { id: 'plan_' + Date.now(), name: '', cost: '', date: '', useHsa: true, funds: _PL_DEFAULT_FUNDS.slice(), useChecking: true, ts: Date.now() };
+  _plList().push(p); _plSave(); planOpen(p.id);
+  setTimeout(function() { var n = document.getElementById('pl-name'); if (n) n.focus(); }, 50);
+}
+function planSet(id, key, val, quiet) { var p = _plGet(id); if (!p) return; p[key] = val; _plSave(); if (!quiet) renderPlan(); }
+function planDate(id, val) { if (val && !/^20\d\d-\d\d-\d\d$/.test(val)) return; planSet(id, 'date', val, true); }
+function planFund(id, fid) { var p = _plGet(id); if (!p) return; p.funds = p.funds || []; var i = p.funds.indexOf(fid); if (i === -1) p.funds.push(fid); else p.funds.splice(i, 1); _plSave(); renderPlan(); }
+function planHsa(key, val) { _plHsa()[key] = val; _plSave(); renderPlan(); }
+function _plRemoveBills(p) {
+  if (!p.added) return;
+  var ids = p.added.billIds || [];
+  record.bills = (record.bills || []).filter(function(b) { return ids.indexOf(b.id) === -1; });
+  if (record.fundCovers) Object.keys(record.fundCovers).forEach(function(k) { ids.forEach(function(bid) { if (k.indexOf('fund_cover_' + bid + '_') === 0) delete record.fundCovers[k]; }); });
+  delete p.added;
+}
+async function planDelete(id) {
+  var p = _plGet(id); if (!p) return;
+  if (!(await hConfirm('Delete this plan?', p.added ? 'Its bills come off the forecast too.' : 'Nothing else changes.', 'Delete'))) return;
+  _plRemoveBills(p); record.plans = _plList().filter(function(x) { return x.id !== id; });
+  clearTimeout(_plSaveT); await cloudSet(record); planOpenId = null; await refreshBalance(); renderPlan(); toast('Plan deleted');
+}
+async function planToForecast(id, mode) {
+  var p = _plGet(id); if (!p) return;
+  if (mode === 'remove' || mode === 'update') _plRemoveBills(p);
+  if (mode === 'add' || mode === 'update') {
+    // work out the split with this plan not yet in the forecast
+    clearTimeout(_plSaveT); balProjection = buildProjection();
+    var r = _plAlloc()[id], D = _plDate(p.date); if (!r || !r.ok || !D) { toast('Add a cost and a date first'); return; }
+    var name = (p.name || 'Planned expense').trim(), base = { freq: 'once', type: 'out', paidBy: 'checking', year: D.getFullYear(), month: D.getMonth(), day: D.getDate(), planId: p.id };
+    var ids = [], chkAmt = Math.round((r.chk + r.find) * 100) / 100, fundAmt = Math.round(_plFundsTotal(r) * 100) / 100;
+    if (chkAmt > 0) { var b1 = Object.assign({ id: p.id + '_chk', name: name, amt: chkAmt }, base); record.bills.push(b1); ids.push(b1.id); }
+    if (fundAmt > 0) {
+      var b2 = Object.assign({ id: p.id + '_fund', name: name + ' (from savings funds)', amt: fundAmt }, base); record.bills.push(b2); ids.push(b2.id);
+      if (!record.fundCovers) record.fundCovers = {}; record.fundCovers['fund_cover_' + b2.id + '_' + D.getFullYear() + '_' + D.getMonth() + '_' + D.getDate()] = true;
+    }
+    p.added = { ts: Date.now(), cost: _bbNum(p.cost), date: p.date, billIds: ids, split: { hsa: r.hsa, funds: r.funds, chk: r.chk, find: r.find } };
+  }
+  await cloudSet(record); await refreshBalance(); renderPlan();
+  toast(mode === 'remove' ? 'Taken off the forecast' : mode === 'update' ? 'Forecast updated' : 'Added to the forecast');
+}
+function renderPlan() {
+  var box = document.getElementById('plan-content'); if (!box || !record) return;
+  var MN = ['January','February','March','April','May','June','July','August','September','October','November','December'], MS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  var f0 = function(n) { return '$' + Math.round(n).toLocaleString('en-US'); };
+  var esc = function(t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'); };
+  var fd = function(d) { return MS[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear(); };
+  var alloc = _plAlloc(), today = new Date(); today.setHours(0, 0, 0, 0);
+  var enter = 'onkeydown="if(event.key===\'Enter\'){event.preventDefault();this.blur();}"';
+  var h = '';
+  var p = planOpenId ? _plGet(planOpenId) : null;
+  if (p) {
+    var r = alloc[p.id], cost = _bbNum(p.cost), D = _plDate(p.date);
+    h += '<button class="bb-link" style="margin:4px 0 10px" onclick="planOpen(null)">← All plans</button>';
+    h += '<div class="card"><div class="bb-in" style="display:block"><label for="pl-name">What is it?</label><input id="pl-name" type="text" class="pl-name" value="' + esc(p.name) + '" placeholder="Wisdom teeth" ' + enter + ' onchange="planSet(\'' + p.id + '\',\'name\',this.value)"></div>' +
+      '<div class="bb-in"><label for="pl-cost">Cost</label><input id="pl-cost" type="text" inputmode="decimal" value="' + esc(p.cost) + '" ' + enter + ' onchange="planSet(\'' + p.id + '\',\'cost\',this.value===\'\'?\'\':_bbNum(this.value))"><span class="unit"></span></div>' +
+      '<div class="bb-in"><label for="pl-date">When it\'s due</label><input id="pl-date" type="date" value="' + esc(p.date) + '" onchange="planDate(\'' + p.id + '\',this.value)" onblur="renderPlan()"></div></div>';
+    if (!r.ok) h += '<p class="bb-sub" style="margin:0 4px 14px">Add the cost and the date to see how it gets paid.</p>';
+    else {
+      h += '<div class="card"><span class="bb-label">' + esc(p.name || 'This plan') + ' · ' + fd(D) + '</span><div class="bb-big" style="font-size:40px">' + f0(cost) + '</div>' + _plBar(cost, r) +
+        (r.find > 0.5 ? '<div class="bb-mid pl-amber" style="font-size:22px">' + f0(r.find) + ' still to find</div>' : '<div class="bb-mid pl-ok" style="font-size:22px">Covered</div>') +
+        (D < today ? '<p class="bb-sub">This date has passed.</p>' : '') + '</div>';
+      // sources
+      var tog = function(on, js) { return '<button class="bb-tag' + (on ? ' on' : '') + '" aria-pressed="' + on + '" onclick="' + js + '">' + (on ? 'Use' : 'Skip') + '</button>'; };
+      var hs = _plHsa(), dis = p.added ? ' style="opacity:.6;pointer-events:none"' : '';
+      h += '<div class="card"' + '><span class="bb-label">How we\'ll pay</span><div' + dis + '>';
+      h += '<div class="bb-bill' + (p.useHsa === false ? ' off' : '') + '"><span class="nm"><span><span class="k pl-hsa"></span>HSA</span><small>' + (hs.bal === '' ? 'Add the balance under Money set aside' : f0(r.hsaAvail) + ' there by then') + ' · <b>using ' + f0(r.hsa) + '</b></small></span>' + tog(p.useHsa !== false, 'planSet(\'' + p.id + '\',\'useHsa\',' + (p.useHsa === false) + ')') + '</div>';
+      FUND_DEFS.forEach(function(f) {
+        var on = (p.funds || []).indexOf(f.id) !== -1;
+        h += '<div class="bb-bill' + (on ? '' : ' off') + '"><span class="nm"><span><span class="k pl-fund"></span>' + esc(f.name) + '</span><small>' + f0(r.fundAvail[f.id] || 0) + ' there by then · <b>using ' + f0(r.funds[f.id] || 0) + '</b></small></span>' + tog(on, 'planFund(\'' + p.id + '\',\'' + f.id + '\')') + '</div>';
+      });
+      h += '<div class="bb-bill' + (p.useChecking === false ? ' off' : '') + '"><span class="nm"><span><span class="k pl-chk"></span>Checking above ' + f0(FLOOR) + '</span><small>' + (p.added ? 'in the forecast' : f0(r.room) + ' room (its lowest point in the 6 months after)') + ' · <b>using ' + f0(r.chk) + '</b></small></span>' + tog(p.useChecking !== false, 'planSet(\'' + p.id + '\',\'useChecking\',' + (p.useChecking === false) + ')') + '</div>';
+      h += '</div>' + (p.added ? '<p class="bb-sub" style="margin:8px 0 0">Locked while it\'s in the forecast. Take it off to change how it\'s paid.</p>' : '') + '</div>';
+      // ways to close the gap
+      if (r.find > 0.5 && !p.added) {
+        var ways = [], m = _plMonths(today, D);
+        if (m >= 1) ways.push('Set aside <b>' + f0(r.find / m) + ' a month</b> for ' + m + ' month' + (m === 1 ? '' : 's') + ' (until ' + MN[D.getMonth()] + ')');
+        var need = r.chk + r.find;
+        for (var i = 1; i <= 12; i++) { var L = new Date(D.getFullYear(), D.getMonth() + i, 1); if (_plRoom(L) >= need) { ways.push('Pay it in <b>' + MN[L.getMonth()] + ' ' + L.getFullYear() + '</b> instead: checking has room for it then'); break; } }
+        var rest = cost - r.hsa - _plFundsTotal(r);
+        if (rest > 0) ways.push('If they offer a payment plan: <b>3 payments of ' + f0(rest / 3) + '</b> after the HSA and funds');
+        h += '<div class="card"><span class="bb-label">Ways to close the gap</span>' + ways.map(function(w) { return '<div class="pl-way">' + w + '</div>'; }).join('') + '</div>';
+      }
+      // forecast
+      h += '<div class="card"><span class="bb-label">Forecast</span>';
+      if (p.added) {
+        var stale = p.added.cost !== cost || p.added.date !== p.date;
+        h += '<p class="bb-sub" style="margin:4px 0 8px">In the forecast on ' + fd(_plDate(p.added.date)) + ': ' + f0(p.added.split.chk + p.added.split.find) + ' from checking' + (_plFundsTotal(p.added.split) > 0 ? ', ' + f0(_plFundsTotal(p.added.split)) + ' from savings funds' : '') + (p.added.split.hsa > 0 ? ', ' + f0(p.added.split.hsa) + ' from the HSA (not in the forecast)' : '') + '.</p>' +
+          (stale ? '<p class="bb-sub pl-amber" style="margin:0 0 8px">The cost or date has changed since then.</p><button class="pl-btn" onclick="planToForecast(\'' + p.id + '\',\'update\')">Update the forecast</button>' : '') +
+          '<button class="bb-link" onclick="planToForecast(\'' + p.id + '\',\'remove\')">Take it off the forecast</button>';
+      } else {
+        h += '<button class="pl-btn" onclick="planToForecast(\'' + p.id + '\',\'add\')">Add to forecast</button><p style="font-size:15px;color:var(--text-3);margin:8px 0 0">Adds a one-time bill on ' + fd(D) + '. The fund part is marked as paid from savings, so only the checking part' + (r.find > 0.5 ? ' and what\'s still to find' : '') + ' moves your balance. The HSA part stays out of the forecast.</p>';
+      }
+      h += '</div>';
+    }
+    h += '<div style="text-align:center;margin:4px 0 20px"><button class="bb-link" onclick="planDelete(\'' + p.id + '\')">Delete this plan</button></div>';
+    box.innerHTML = h; return;
+  }
+  // list view
+  h += '<h1 class="pl-title">Planning</h1><p class="bb-banner">Plans are what-ifs until you add one to the forecast.</p>';
+  var bars = [], mx = 1;
+  for (var i = 1; i <= 8; i++) { var d = new Date(today.getFullYear(), today.getMonth() + i, 1), v = _plRoom(d); bars.push([d, v]); if (v > mx) mx = v; }
+  h += '<div class="card"><span class="bb-label">Room in checking</span><p class="bb-sub" style="margin:4px 0 0">What you could spend on the 1st of each month and still stay above ' + f0(FLOOR) + ' for the 6 months after.</p><div class="pl-months">' +
+    bars.map(function(b) { return '<div><i style="height:' + (b[1] > 0 ? Math.max(6, Math.round(b[1] / mx * 90)) : 2) + 'px"' + (b[1] > 0 ? '' : ' class="none"') + '></i>' + MS[b[0].getMonth()] + '<br>' + f0(b[1]) + '</div>'; }).join('') + '</div></div>';
+  var ps = _plList().slice().sort(function(a, b) { var x = _plDate(a.date), y = _plDate(b.date); return (x ? x.getTime() : 9e15) - (y ? y.getTime() : 9e15); });
+  h += '<div class="card"><span class="bb-label">Coming up</span>';
+  if (!ps.length) h += '<p class="bb-sub" style="margin:6px 0 0">Nothing planned yet. Add a big expense, like a trip, a house project or a medical bill.</p>';
+  ps.forEach(function(q) {
+    var r = alloc[q.id], c = _bbNum(q.cost), D = _plDate(q.date);
+    h += '<button class="pl-item" onclick="planOpen(\'' + q.id + '\')"><span class="pl-row"><span>' + esc(q.name || 'New plan') + '<small>' + (D ? fd(D) : 'No date yet') + (q.added ? ' · in the forecast' : '') + '</small></span><b>' + (c > 0 ? f0(c) : '—') + '</b></span>';
+    if (r.ok) h += _plBar(c, r) + '<span class="pl-legend">' + (r.hsa > 0 ? '<span><span class="k pl-hsa"></span>HSA ' + f0(r.hsa) + '</span>' : '') + (_plFundsTotal(r) > 0 ? '<span><span class="k pl-fund"></span>Funds ' + f0(_plFundsTotal(r)) + '</span>' : '') + (r.chk > 0 ? '<span><span class="k pl-chk"></span>Checking ' + f0(r.chk) + '</span>' : '') + (r.find > 0.5 ? '<span class="pl-amber"><span class="k pl-todo"></span>To find ' + f0(r.find) + '</span>' : '<span class="pl-ok">Covered</span>') + '</span>';
+    h += '</button>';
+  });
+  h += '<button class="pl-btn" onclick="planNew()">+ Plan something</button></div>';
+  // money set aside
+  var hs = _plHsa();
+  h += '<div class="card"><span class="bb-label">Money set aside</span>' +
+    '<div class="bb-in"><label for="pl-hsa">HSA balance</label><input id="pl-hsa" type="text" inputmode="decimal" value="' + esc(hs.bal) + '" ' + enter + ' onchange="planHsa(\'bal\',this.value===\'\'?\'\':_bbNum(this.value))"><span class="unit">now</span></div>' +
+    '<div class="bb-in"><label for="pl-hsam">Added to the HSA</label><input id="pl-hsam" type="text" inputmode="decimal" value="' + esc(hs.monthly) + '" ' + enter + ' onchange="planHsa(\'monthly\',this.value===\'\'?\'\':_bbNum(this.value))"><span class="unit">/mo</span></div>';
+  FUND_DEFS.forEach(function(f) {
+    var mo = 0; getAllBills().forEach(function(b) { if (b.id === f.id && b.type === 'save' && b.freq === 'monthly') mo += b.amt; });
+    h += '<div class="bb-row" style="font-size:16px"><span>' + esc(f.name) + '</span><span>' + f0(getFundBalance(f.id)) + (mo > 0 ? ' + ' + f0(mo) + '/mo' : '') + '</span></div>';
+  });
+  h += '<button class="bb-link" onclick="showScreen(\'screen-funds\')">Update fund balances</button>' +
+    '<p style="font-size:15px;color:var(--text-3);margin:8px 0 0">Funds count their balance plus the monthly transfers up to each plan\'s date. Bills already marked as paid from a fund aren\'t taken off.</p></div>';
+  box.innerHTML = h;
+}
 function openCalm() {
   var c = document.getElementById('calm'); if (!c) return;
   c.querySelectorAll('.calm-halo, .calm-breath span, .calm-flame-wrap, .calm-glow, .calm-piggy, .calm-puff').forEach(function(el) { el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; });
@@ -2944,6 +3170,7 @@ function calcMin() { var f = document.getElementById('calc-float'); var m = f.cl
 // ═══ v4.6.4: VERSION HISTORY (Settings › Version history) ══════════════════
 // Newest first. Plain words, no household figures (this file is public).
 var VERSION_HISTORY = [
+  ['v4.12.0', 'Dec 16, 2026', ['New: a Planning tab. Add a big expense coming up (a medical bill, a trip, a house project) and see how it gets paid: the HSA, savings funds by that date, and room in checking above the floor. It also shows how much room checking has each month, ways to close any gap, and can add the plan to the forecast.']],
   ['v4.11.3', 'Dec 14, 2026', ['Bare bones: a Target job card. Enter a salary (or a range) and see what it brings home each month, how much room it leaves above the bare-bones gap, and whether the optional bills fit.']],
   ['v4.11.2', 'Dec 14, 2026', ['Bare bones: the date boxes (next payday, last day of work) no longer jump away while you type the year.']],
   ['v4.11.1', 'Dec 14, 2026', ['Bare bones: “If I’m laid off” adds unemployment checks (weekly benefit, weeks, tax withheld, severance, last day) and shows how long the checks and savings carry the gap, and when the next job should start.']],
@@ -6705,7 +6932,7 @@ async function refreshBalance() {
 
 // Current billing cycle: March 13 – April 11 (will be configurable later)
 // ── APP VERSION ─────────────────────────────────────────────────────────────
-var APP_VERSION = 'v4.11.3';
+var APP_VERSION = 'v4.12.0';
 
 // ── QUOTE OF THE DAY ─────────────────────────────────────────────────────────
 var DAILY_QUOTES = [
@@ -8032,7 +8259,7 @@ function isIPad() {
 
 function bottomNav(id) {
   document.querySelectorAll('.bottom-nav-btn').forEach(function(b) { b.classList.remove('active'); });
-  var screenToBtn = { 'screen-main':'bn-main','screen-balance':'bn-balance','screen-budget':'bn-budget','screen-history':'bn-history','screen-settings':'bn-settings' };
+  var screenToBtn = { 'screen-main':'bn-main','screen-balance':'bn-balance','screen-budget':'bn-budget','screen-history':'bn-history','screen-settings':'bn-settings','screen-plan':'bn-plan' };
   var btnId = screenToBtn[id];
   if (btnId) { var btn = document.getElementById(btnId); if (btn) btn.classList.add('active'); }
   showScreen(id);

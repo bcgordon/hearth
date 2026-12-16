@@ -16,7 +16,7 @@ This repo is **public**. Never commit household data, codes, balances, income fi
 beyond the publishable Supabase key already in `index.html`.
 
 ## Version
-Live: **v4.11.3** (Dec 14, 2026: BB target job). Bump patch/minor from here unless BC names a version.
+Live: **v4.12.0** (Dec 16, 2026: Planning tab). Bump patch/minor from here unless BC names a version.
 
 ## Standing rules
 1. **Propose or mock before building.** Build only after BC says **"build it and ship it"**.
@@ -208,6 +208,16 @@ Live: **v4.11.3** (Dec 14, 2026: BB target job). Bump patch/minor from here unle
   **v4.11.3: Target job** (card after What-if inputs; block in the answer card before If I'm laid off). `config.bb` adds
   `targetLow, targetHigh` (/year, before taxes; one alone = a single figure). Take-home = salary × (1 − taxRate) ÷ 12; room =
   take-home − the AVERAGE month's gap; then whether the Optional bills' monthly total fits in the room.
+- v4.12.0: **Planning tab** (`#screen-plan`, `renderPlan`, `planOpenId` = detail view; bottom tab `bn-plan` between Budget and
+  History, sidebar `nav-plan` → `openPlanning`). `record.plans = [{id, name, cost, date 'YYYY-MM-DD', useHsa, funds:[fundIds],
+  useChecking, added?}]`; `record.config.hsa = {bal, monthly}` (typed by hand; Hearth doesn't track the HSA otherwise).
+  `_plAlloc()` takes plans in date order, each using up HSA (bal + monthly × months) → chosen funds (balance + their monthly
+  `type:'save'` bill occurrences up to the date, `_plFundGrowth`) → checking room (`_plRoom(D)` = lowest `balProjection` balance
+  from D through D+6 months, minus FLOOR) → "still to find". Other fund-covered bills are NOT subtracted from funds (fund covers
+  don't say which fund). **Add to forecast** (`planToForecast`): once bills `<planId>_chk` (checking + still to find, paidBy
+  checking) and `<planId>_fund` (fund part, with a `fundCovers` flag), `planId` on each; HSA part stays out. `plan.added =
+  {cost, date, billIds, split}` locks the sources; changed cost/date offers "Update the forecast"; remove/delete takes the bills
+  and flags off. The room chart = `_plRoom` on the 1st of the next 8 months.
 - The Camry loan is serviced by Royal Credit Union; due on the 3rd from Dec 2026 (the old bill ends Oct 2026).
 - Cycle dates and CC autopay schedule are partly hard-coded in `getScheduledEvents`.
 - Some older views (P&L, quarter tracker) count slightly differently from the dashboard
