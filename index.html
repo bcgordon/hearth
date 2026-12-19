@@ -858,6 +858,9 @@ body.demo #ipad-sidebar { height: calc(100vh - 36px); }
 .bb-link { background: none; border: none; font-family: var(--font); font-size: 16px; color: var(--sky); text-decoration: underline; cursor: pointer; padding: 10px 0; min-height: 44px; }
 /* ══ PLANNING (v4.12.0) */
 .pl { padding-top: 12px; }
+.cp-check { display: inline-flex; align-items: center; gap: 10px; font-size: 17px; color: var(--text-2); cursor: pointer; padding: 8px 0; min-height: 44px; }
+.cp-check input { width: 22px; height: 22px; cursor: pointer; }
+.cp-total { font-size: 15px; color: var(--text-2); background: var(--surface2); border-radius: 10px; padding: 9px 12px; margin-bottom: 10px; }
 .pl-title { font-size: 26px; font-weight: 700; margin: 0 0 14px; color: var(--sky); }
 .pl .bb-tag { min-width: 72px; padding: 8px 10px; }
 .pl-amt { font-variant-numeric: tabular-nums; font-size: 17px; }
@@ -1218,6 +1221,9 @@ body.demo #ipad-sidebar { height: calc(100vh - 36px); }
 <button id="pill-pend" class="pill" onclick="toggleAddPending()">⏳ Pending</button>
 <span style="font-size:13px;color:var(--text-3);margin-left:8px">not yet posted to Capital One</span>
 </div>
+<div id="add-person-wrap" style="display:none">
+<label class="cp-check"><input type="checkbox" id="add-person" onchange="addPerson=this.checked"> <span id="add-person-lbl"></span></label>
+</div>
 <p id="add-err" class="err"></p>
 <button class="btn btn-coral btn-full" style="padding:15px;border-radius:var(--radius-sm);font-size:17px" onclick="submitEntry()">Save expense</button>
 </div>
@@ -1478,6 +1484,10 @@ body.demo #ipad-sidebar { height: calc(100vh - 36px); }
       <div id="cc-confirmed-pending" style="font-size:16px;font-weight:600;color:var(--sun-dim);cursor:pointer;text-decoration:underline dotted" onclick="showPendingRegister()">—</div>
     </div>
     <div id="cc-pending-delta" style="font-size:14px;font-weight:600;text-align:right;padding:0 4px;margin-bottom:12px"></div>
+    <div id="cc-person-row" style="display:none;background:var(--surface2);border-radius:var(--radius);padding:10px 12px;margin:-6px 0 12px;justify-content:space-between;align-items:center;cursor:pointer" onclick="regFilter='person';regMonthOffset=0;regSearch='';ipadNav('screen-history');setTimeout(function(){setHistoryView('register');regFilter='person';renderRegister();},60)">
+      <div style="font-size:13px;color:var(--text-3)" id="cc-person-lbl"></div>
+      <div id="cc-person-amt" style="font-size:16px;font-weight:600;color:var(--ccblue);text-decoration:underline dotted">—</div>
+    </div>
 
     <label class="label" style="color:var(--sky)">Enter total card balance</label>
     <div style="margin-top:6px">
@@ -1596,6 +1606,10 @@ body.demo #ipad-sidebar { height: calc(100vh - 36px); }
 <div class="set-list">
   <button class="set-item" onclick="calcOpen()"><span>Calculator<small>Floats over any screen, with a paper tape</small></span><span class="val">&rsaquo;</span></button>
 </div>
+<div class="set-sec-label">On our card</div>
+<div class="set-list">
+  <div class="set-item" style="cursor:default;gap:10px"><span>Someone else on the card<small>Their charges get a checkbox on Add expense and their own total</small></span><input id="set-person" type="text" placeholder="Name" style="width:130px;font-family:inherit;font-size:16px;padding:8px 10px;border:1.5px solid var(--border);border-radius:var(--radius-sm);background:var(--surface2);color:var(--text)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}" onchange="setCardPerson(this.value)"></div>
+</div>
 <div class="set-sec-label">Show someone</div>
 <div class="set-list">
   <button class="set-item" onclick="enterDemo()"><span>Demo mode<small>Hearth with a made-up household. Your numbers stay hidden and nothing is saved.</small></span><span class="val">&rsaquo;</span></button>
@@ -1677,6 +1691,10 @@ body.demo #ipad-sidebar { height: calc(100vh - 36px); }
       <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:16px;color:var(--text-2)">
         <input type="checkbox" id="ee-pending" style="width:20px;height:20px;cursor:pointer">
         <span>⏳ Pending — not yet posted to Capital One</span>
+      </label>
+      <label id="ee-person-wrap" style="display:none;align-items:center;gap:10px;cursor:pointer;font-size:16px;color:var(--text-2);margin-top:12px">
+        <input type="checkbox" id="ee-person" style="width:20px;height:20px;cursor:pointer">
+        <span id="ee-person-lbl"></span>
       </label>
     </div>
     <div style="display:flex;gap:10px;">
@@ -1906,6 +1924,7 @@ async function showScreen(id) {
     updateSyncBadge();
     
     document.getElementById('set-budget').value = config.budget || '';
+    var _sp = document.getElementById('set-person'); if (_sp) _sp.value = config.cardPerson || '';
     document.getElementById('set-names').value = (config.names || []).join('\n');
     // Populate CC cycle dates
     var _toDateInput = function(d) { return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); };
@@ -2061,7 +2080,28 @@ function selectPayMethod(m) {
 // wins until the form is reset.
 var addPending = false;
 var addPendingTouched = false;
+// v4.13.0: someone else on the card (config.cardPerson, e.g. a daughter). Their card charges carry entry.user = that name.
+var addPerson = false;
+function _cardPerson() { return (config && config.cardPerson ? String(config.cardPerson).trim() : '') || ''; }
+function _isPersonEntry(e) { var n = _cardPerson(); return !!(n && e && e.user && String(e.user).toLowerCase() === n.toLowerCase() && (e.payMethod === 'cc' || e.payMethod === 'credit' || !e.payMethod)); }
+function _personSpend(from, to) {
+  var t = 0, n = 0; if (!_cardPerson() || !record || !record.entries) return { amt: 0, n: 0 };
+  Object.keys(record.entries).forEach(function(k) { (record.entries[k] || []).forEach(function(e) { var d = new Date(e.ts); if (d >= from && d <= to && _isPersonEntry(e)) { t += e.amt; n++; } }); });
+  return { amt: Math.round(t * 100) / 100, n: n };
+}
+function renderAddPerson() {
+  var w = document.getElementById('add-person-wrap'), c = document.getElementById('add-person'), l = document.getElementById('add-person-lbl'); if (!w) return;
+  var n = _cardPerson(), show = !!n && (addPayMethod === 'cc' || addPayMethod === 'credit');
+  w.style.display = show ? '' : 'none'; if (!show) addPerson = false;
+  if (c) c.checked = addPerson; if (l) l.textContent = n + '\u2019s';
+}
+async function setCardPerson(v) {
+  if (!record) return; if (!record.config) record.config = {}; v = String(v || '').trim();
+  if (v) record.config.cardPerson = v; else delete record.config.cardPerson; config = record.config;
+  await cloudSet(record); toast(v ? v + ' gets a checkbox on Add expense' : 'Turned off');
+}
 function renderAddPending() {
+  renderAddPerson();
   var wrap = document.getElementById('add-pending-wrap');
   var pill = document.getElementById('pill-pend');
   if (!wrap || !pill) return;
@@ -2218,6 +2258,7 @@ async function submitEntry() {
   const finalAmt = addPayMethod === 'credit' ? -entryAmt : entryAmt;
   var newEntry = { id: Date.now(), amt: finalAmt, type: addType, payMethod: addPayMethod, note, cat: finalCategory, ts: entryTs };
   if (addPayMethod === 'cc' && addPending) newEntry.pending = true;
+  if ((addPayMethod === 'cc' || addPayMethod === 'credit') && addPerson && _cardPerson()) newEntry.user = _cardPerson();
   entries.push(newEntry);
   await saveEntries(qKey, entries);
 
@@ -2261,7 +2302,7 @@ async function submitEntry() {
   callSheetsSync(entries[entries.length - 1]);
 
   document.getElementById('add-amount').value = ''; document.getElementById('add-note').value = ''; var dateEl2 = document.getElementById('add-date'); if (dateEl2) { var td2 = new Date(); var mm2 = String(td2.getMonth()+1).padStart(2,'0'); var dd3 = String(td2.getDate()).padStart(2,'0'); dateEl2.value = td2.getFullYear() + '-' + mm2 + '-' + dd3; }
-  addType = null; addPayMethod = null; addCategory = null; addPending = false; addPendingTouched = false; _mMem = null; var _ms = document.getElementById('merchant-sugs'); if (_ms) _ms.innerHTML = '';
+  addType = null; addPayMethod = null; addCategory = null; addPending = false; addPendingTouched = false; addPerson = false; renderAddPerson(); _mMem = null; var _ms = document.getElementById('merchant-sugs'); if (_ms) _ms.innerHTML = '';
   document.getElementById('pill-e').className = 'pill'; document.getElementById('pill-n').className = 'pill';
   var typeRowEl = document.getElementById('pill-e').closest('div').parentElement; if (typeRowEl) typeRowEl.style.display = '';
   document.getElementById('pill-cc').className = 'pill'; document.getElementById('pill-chk').className = 'pill'; var pi2 = document.getElementById('pill-inc'); if (pi2) pi2.className = 'pill';
@@ -3170,6 +3211,7 @@ function calcMin() { var f = document.getElementById('calc-float'); var m = f.cl
 // ═══ v4.6.4: VERSION HISTORY (Settings › Version history) ══════════════════
 // Newest first. Plain words, no household figures (this file is public).
 var VERSION_HISTORY = [
+  ['v4.13.0', 'Dec 19, 2026', ['Someone else on the card: name them in Settings and their card charges get a checkbox on Add expense and the Edit sheet. Their total shows on the Balance card check, in History (its own filter and each card cycle) and in the iPad sidebar. Their charges still count in your budgets.']],
   ['v4.12.0', 'Dec 16, 2026', ['New: a Planning tab. Add a big expense coming up (a medical bill, a trip, a house project) and see how it gets paid: the HSA, savings funds by that date, and room in checking above the floor. It also shows how much room checking has each month, ways to close any gap, and can add the plan to the forecast.']],
   ['v4.11.3', 'Dec 14, 2026', ['Bare bones: a Target job card. Enter a salary (or a range) and see what it brings home each month, how much room it leaves above the bare-bones gap, and whether the optional bills fit.']],
   ['v4.11.2', 'Dec 14, 2026', ['Bare bones: the date boxes (next payday, last day of work) no longer jump away while you type the year.']],
@@ -4962,7 +5004,7 @@ function _regRows(y, m) {
   var rows = [], dismissed = (record && record.dismissedEvents) || {}, bp = (record && record.billPending) || {};
   getMonthEntries(y, m).forEach(function(e) {
     var kind = e.payMethod === 'checking' ? 'checking' : e.payMethod === 'income' ? 'income' : 'card';
-    rows.push({ date: new Date(e.ts), kind: kind, name: e.note || e.cat || 'Entry', sub: e.cat || '', amt: e.amt, pending: !!e.pending, fund: !!e.fundCoverage, entryId: e.id, qKey: getQuarterKeyForDate(new Date(e.ts)) });
+    rows.push({ date: new Date(e.ts), kind: kind, name: e.note || e.cat || 'Entry', sub: e.cat || '', amt: e.amt, pending: !!e.pending, fund: !!e.fundCoverage, who: _isPersonEntry(e), entryId: e.id, qKey: getQuarterKeyForDate(new Date(e.ts)) });
   });
   _paceBillsByDay(y, m).forEach(function(list, i) {
     var d = new Date(y, m, i + 1);
@@ -5018,7 +5060,7 @@ function renderRegister() {
     var q = regSearch.toLowerCase(); rows = [];
     Object.keys(record.entries || {}).forEach(function(k) { (record.entries[k] || []).forEach(function(e) {
       if (((e.note || '') + ' ' + (e.cat || '')).toLowerCase().indexOf(q) === -1) return;
-      rows.push({ date: new Date(e.ts), kind: e.payMethod === 'checking' ? 'checking' : e.payMethod === 'income' ? 'income' : 'card', name: e.note || e.cat || 'Entry', sub: e.cat || '', amt: e.amt, pending: !!e.pending, fund: !!e.fundCoverage, entryId: e.id, qKey: k });
+      rows.push({ date: new Date(e.ts), kind: e.payMethod === 'checking' ? 'checking' : e.payMethod === 'income' ? 'income' : 'card', name: e.note || e.cat || 'Entry', sub: e.cat || '', amt: e.amt, pending: !!e.pending, fund: !!e.fundCoverage, who: _isPersonEntry(e), entryId: e.id, qKey: k });
     }); });
   } else rows = _regRows(y, m);
   var past = rows.filter(function(r) { return r.date <= today; }), fut = rows.filter(function(r) { return r.date > today; });
@@ -5029,11 +5071,13 @@ function renderRegister() {
     if (regFilter === 'card') return r.kind === 'card' || r.kind === 'cardbill';
     if (regFilter === 'checking') return r.kind === 'checking' || r.kind === 'bill' || r.kind === 'ccpay' || r.kind === 'transfer';
     if (regFilter === 'bills') return r.kind === 'bill' || r.kind === 'cardbill';
+    if (regFilter === 'person') return !!r.who;
     return true;
   };
   var list = (regFilter === 'pending' && !regSearch ? pend : past.filter(keep)).sort(function(a, b) { return b.date - a.date || (b.entryId || 0) - (a.entryId || 0); });
   var html = '<input id="reg-search" type="search" placeholder="Search all months\u2026" value="' + regSearch.replace(/"/g, '&quot;') + '" style="width:100%;box-sizing:border-box;font-size:16px;padding:8px 12px;border:1.5px solid var(--border);border-radius:var(--radius-sm);background:var(--surface2);color:var(--text);font-family:inherit;margin-bottom:10px">';
   var chips = [['all', 'All'], ['pending', 'Pending (' + pend.length + ')' + (pend.length ? ' \u00b7 ' + money(pendTotal) : '')], ['card', 'Card'], ['checking', 'Checking'], ['bills', 'Bills']];
+  if (_cardPerson()) chips.push(['person', _cardPerson()]); else if (regFilter === 'person') regFilter = 'all';
   html += '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">' + chips.map(function(c) { return '<button class="pill' + (regFilter === c[0] ? ' sel-u' : '') + '" style="padding:8px 12px;font-size:14px' + (c[0] === 'pending' && pend.length ? ';border-color:var(--sun)' : '') + '" onclick="regFilter=\'' + c[0] + '\';renderRegister()">' + c[1] + '</button>'; }).join('') + '</div>';
   if (!regSearch) {
     var every = past.reduce(function(t, r) { return t + (r.kind === 'card' && !r.fund ? r.amt : 0); }, 0);
@@ -5042,6 +5086,7 @@ function renderRegister() {
     var span = (y === now.getFullYear() && m === now.getMonth()) ? mn[m].slice(0, 3) + ' 1\u2013' + lastDay : mn[m];
     html += '<div style="font-size:14px;color:var(--text-2);background:var(--surface2);border-radius:10px;padding:9px 12px;margin-bottom:10px;line-height:1.45">' + span + ' \u00b7 ' + nEntries + ' entries \u00b7 <b>$' + Math.round(every).toLocaleString('en-US') + '</b> everyday spending \u00b7 ' + pend.length + ' pending' + (pend.length ? ' (' + money(pendTotal) + ')' : '') + '</div>';
   } else html += '<div style="font-size:14px;color:var(--text-2);margin-bottom:10px">' + list.length + ' matches for \u201c' + regSearch.replace(/</g, '&lt;') + '\u201d across all months \u00b7 ' + money(list.reduce(function(t, r) { return t + r.amt; }, 0)) + '</div>';
+  if (regFilter === 'person') { var _pl = list.reduce(function(t, r) { return t + r.amt; }, 0); html += '<div class="cp-total">' + _cardPerson() + '\u2019s card charges ' + (regSearch ? 'in these matches' : 'in ' + mn[m]) + ': <b>' + money(_pl) + '</b> (' + list.length + ')</div>'; }
   if (regFilter === 'pending' && pend.length) html += '<button class="btn btn-ghost" style="padding:9px 14px;margin-bottom:10px;border-color:var(--sun);color:var(--sun-dim)" onclick="regMarkAllPosted()">Mark all ' + pend.length + ' posted</button>';
   html += '<div class="card" style="padding:12px 14px">';
   if (!regSearch && fut.length && (regFilter === 'all' || regFilter === 'bills' || regFilter === 'checking')) {
@@ -5067,7 +5112,7 @@ function _regRowHtml(r, upcoming) {
   var money = function(n) { return '$' + Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
   var col = r.kind === 'income' ? 'var(--grass-dim)' : r.kind === 'transfer' ? 'var(--sky-dim)' : upcoming ? 'var(--text-3)' : (r.kind === 'card' || r.kind === 'cardbill') ? 'var(--ccblue)' : 'var(--coral)'; // v4.6.8: card blue, checking red
   var icon = (r.kind === 'card' || r.kind === 'cardbill') ? '\ud83d\udcb3 ' : (r.kind === 'checking' || r.kind === 'bill' || r.kind === 'ccpay') ? '\ud83c\udfe6 ' : '';
-  var sub = icon + r.sub + (r.fund ? ' \u00b7 fund-covered' : '') + (upcoming ? ' \u00b7 ' + (r.date.getMonth() + 1) + '/' + r.date.getDate() : '');
+  var sub = icon + r.sub + (r.who ? ' \u00b7 ' + _cardPerson() : '') + (r.fund ? ' \u00b7 fund-covered' : '') + (upcoming ? ' \u00b7 ' + (r.date.getMonth() + 1) + '/' + r.date.getDate() : '');
   var chip = '';
   if (!upcoming && r.kind === 'card' && r.entryId) chip = '<button onclick="event.stopPropagation();regTogglePending(' + r.entryId + ',\'' + r.qKey + '\')" class="reg-pchip ' + (r.pending ? 'on' : '') + '">' + (r.pending ? '\u23f3 pending' : 'pending?') + '</button>';
   else if (r.kind === 'cardbill' && r.billId) chip = '<button onclick="event.stopPropagation();toggleBillPending(\'' + r.billId + '\',' + r.date.getFullYear() + ',' + r.date.getMonth() + ',' + r.date.getDate() + ')" class="reg-pchip ' + (r.pending ? 'on' : '') + '">' + (r.pending ? '\u23f3 pending' : upcoming ? 'charged early?' : 'pending?') + '</button>'; // v4.8.1: upcoming card bills too (a bill that charged before its date)
@@ -5168,7 +5213,7 @@ function renderCycles() {
     html += '<div style="display:flex;flex-direction:column;gap:6px;padding:11px 0;border-bottom:1px solid var(--border)">';
     html += '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap"><span><b>' + mnS[F.getMonth()] + ' ' + F.getDate() + ' – ' + mnS[T.getMonth()] + ' ' + T.getDate() + '</b> <span style="font-size:12px;color:var(--text-3)">paid ' + mnS[c.ev.ccMonth] + ' 19</span></span>' + pill + '</div>';
     var kv = function(k, v, b) { return '<span>' + (b ? '<b>' + k + '</b>' : k) + '</span><span style="text-align:right">' + (b ? '<b>' + v + '</b>' : v) + '</span>'; };
-    html += '<div style="display:grid;grid-template-columns:1fr auto;gap:2px 10px;font-size:14px;color:var(--text-2);font-variant-numeric:tabular-nums">' + kv('Logged charges', fmt(c.logged)) + kv('Card bills', fmt(c.bills)) + (c.pn ? kv('Still pending', fmt(c.pend) + ' (' + c.pn + ')') : '') + kv('Hearth total', fmt(c.total), true) + (c.statement ? kv('Capital One statement', fmt(c.statement)) : kv('Payment forecast', fmt(forecastCCPayment(c.ev.ccYear, c.ev.ccMonth, F, T).amt))) + '</div>';
+    html += '<div style="display:grid;grid-template-columns:1fr auto;gap:2px 10px;font-size:14px;color:var(--text-2);font-variant-numeric:tabular-nums">' + kv('Logged charges', fmt(c.logged)) + kv('Card bills', fmt(c.bills)) + (function() { var ps = _personSpend(F, T); return ps.n ? kv('Of which ' + _cardPerson() + '\u2019s', fmt(ps.amt)) : ''; })() + (c.pn ? kv('Still pending', fmt(c.pend) + ' (' + c.pn + ')') : '') + kv('Hearth total', fmt(c.total), true) + (c.statement ? kv('Capital One statement', fmt(c.statement)) : kv('Payment forecast', fmt(forecastCCPayment(c.ev.ccYear, c.ev.ccMonth, F, T).amt))) + '</div>';
     if (c.statement && !c.open) {
       if (Math.abs(c.diff) >= 1) html += '<div style="font-size:13px;color:var(--text-3)">' + fmt(c.diff) + (c.diff > 0 ? ' more' : ' less') + ' on the statement</div>';
       if (c.auto.amt) html += '<div style="font-size:13px;color:var(--text-2);font-style:italic">Explained: ' + c.auto.names.join(', ') + ' (' + fmt(c.auto.amt) + ') paid straight to the card</div>';
@@ -5517,6 +5562,8 @@ function openEntryEdit(entryId, qKey) {
   document.getElementById('ee-note').value = entry.note || '';
   document.getElementById('ee-fund').value = entry.fundCoverage || '';
   document.getElementById('ee-pending').checked = !!entry.pending;
+  var _eeN = _cardPerson(), _eeW = document.getElementById('ee-person-wrap');
+  if (_eeW) { var _eeShow = !!_eeN && entry.payMethod !== 'checking' && entry.payMethod !== 'income'; _eeW.style.display = _eeShow ? 'flex' : 'none'; document.getElementById('ee-person').checked = _isPersonEntry(entry); document.getElementById('ee-person-lbl').textContent = _eeN + '\u2019s charge'; }
   // Store fundBillId on _eeEntry so we can reverse it if coverage changes
   if (!_eeEntry.fundBillId && entry.fundBillId) _eeEntry.fundBillId = entry.fundBillId;
   var eeD = new Date(entry.ts);
@@ -5631,6 +5678,8 @@ async function eeSave() {
   }
 
   var isPending = document.getElementById('ee-pending').checked;
+  var _eePw = document.getElementById('ee-person-wrap');
+  if (_eePw && _eePw.style.display !== 'none') { if (document.getElementById('ee-person').checked) _eeEntry.user = _cardPerson(); else if (_isPersonEntry(_eeEntry)) delete _eeEntry.user; }
   newEntries.push(Object.assign({}, _eeEntry, {
     amt: entryAmt, cat: cat, type: _eeType, note: note, ts: newTs,
     fundCoverage: fundCoverage,
@@ -6932,7 +6981,7 @@ async function refreshBalance() {
 
 // Current billing cycle: March 13 – April 11 (will be configurable later)
 // ── APP VERSION ─────────────────────────────────────────────────────────────
-var APP_VERSION = 'v4.12.0';
+var APP_VERSION = 'v4.13.0';
 
 // ── QUOTE OF THE DAY ─────────────────────────────────────────────────────────
 var DAILY_QUOTES = [
@@ -7072,6 +7121,8 @@ function getCCAppTotal() {
 
 function updateCCBalanceCard() {
   var appTotal = getCCAppTotal();
+  try { var _pr = document.getElementById('cc-person-row'), _pn = _cardPerson();
+    if (_pr) { if (_pn) { var _ps = _personSpend(CC_CYCLE_START, CC_CYCLE_END); _pr.style.display = 'flex'; document.getElementById('cc-person-lbl').textContent = _pn + ' this cycle'; document.getElementById('cc-person-amt').textContent = '$' + _ps.amt.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + (_ps.n ? ' (' + _ps.n + ')' : ''); } else _pr.style.display = 'none'; } } catch (e) {}
   // Find next CC payment dynamically from projection
   var today = new Date(); today.setHours(0,0,0,0);
   var nextCCEvent = (balProjection || []).find(function(e) {
@@ -8360,7 +8411,7 @@ function renderSidebarGlance() {
   [getQuarterKeyForDate(CC_CYCLE_START), getQuarterKeyForDate(CC_CYCLE_END)].filter(function(k, i, a) { return a.indexOf(k) === i; }).forEach(function(k) { loadEntries(k).forEach(function(e) { var d = new Date(e.ts); if (d >= CC_CYCLE_START && d <= CC_CYCLE_END && e.pending && _isCardEntry(e)) { pend += e.amt; pn++; } }); });
   var nextPay = (getScheduledEvents() || []).filter(function(e) { return e.type === 'cc' && e.date >= today; })[0];
   var nextAmt = nextPay ? (nextPay.fixedAmt ? nextPay.amt : forecastCCPayment(nextPay.ccYear, nextPay.ccMonth, nextPay.ccCycleFrom, nextPay.ccCycleTo).amt) : null;
-  rows.push(['screen-history:cycles', 'Card cycle', fmt(cyc) + ' <small>' + mnS[CC_CYCLE_START.getMonth()] + ' ' + CC_CYCLE_START.getDate() + '–' + mnS[CC_CYCLE_END.getMonth()] + ' ' + CC_CYCLE_END.getDate() + '</small>', pn ? pill('ahead', pn + ' pending') : '', nextPay ? 'Next payment ' + mnS[nextPay.date.getMonth()] + ' ' + nextPay.date.getDate() + ': ' + fmt(nextAmt) : '']);
+  rows.push(['screen-history:cycles', 'Card cycle', fmt(cyc) + ' <small>' + mnS[CC_CYCLE_START.getMonth()] + ' ' + CC_CYCLE_START.getDate() + '–' + mnS[CC_CYCLE_END.getMonth()] + ' ' + CC_CYCLE_END.getDate() + '</small>', pn ? pill('ahead', pn + ' pending') : '', (nextPay ? 'Next payment ' + mnS[nextPay.date.getMonth()] + ' ' + nextPay.date.getDate() + ': ' + fmt(nextAmt) : '') + (function() { var ps = _personSpend(CC_CYCLE_START, CC_CYCLE_END); return ps.n ? '<br>' + _cardPerson() + ' this cycle: ' + fmt(ps.amt) : ''; })()]);
   // reconcile gap + watch list
   try { var g = cycleGap(); if (Math.abs(g.gap) >= 1) rows.push(['screen-history:cycles', 'Statements vs Hearth', '<span style="color:var(--sun-dim)">' + fmt(g.gap) + '</span>', '', g.base ? 'Since you started fresh' : 'Since April · reconcile Friday']); } catch (e) {}
   var w = getWatchItems().filter(function(i) { return i.status === 'charging' || i.status === 'again'; });

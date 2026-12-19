@@ -218,6 +218,11 @@ Live: **v4.12.0** (Dec 16, 2026: Planning tab). Bump patch/minor from here unles
   checking) and `<planId>_fund` (fund part, with a `fundCovers` flag), `planId` on each; HSA part stays out. `plan.added =
   {cost, date, billIds, split}` locks the sources; changed cost/date offers "Update the forecast"; remove/delete takes the bills
   and flags off. The room chart = `_plRoom` on the 1st of the next 8 months.
+- v4.13.0: **Someone else on the card** (`config.cardPerson`, set in Settings › On our card; no name in code). Card/credit
+  entries get `user: <name>` from the `#add-person` checkbox (Add, shown for cc/credit only) or `#ee-person` (Edit sheet);
+  `_isPersonEntry`, `_personSpend(from, to)`. Shown: Balance card check `#cc-person-row` (this cycle, taps to the Register
+  filter), Register chip `person` with a month total, Card cycle view "Of which <name>'s", sidebar card-cycle line. Display only:
+  their charges still count everywhere else. (Older entries from April carry an unused `user` field for Brian/Heidi/Charli.)
 - The Camry loan is serviced by Royal Credit Union; due on the 3rd from Dec 2026 (the old bill ends Oct 2026).
 - Cycle dates and CC autopay schedule are partly hard-coded in `getScheduledEvents`.
 - Some older views (P&L, quarter tracker) count slightly differently from the dashboard
