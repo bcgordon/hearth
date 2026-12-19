@@ -1609,6 +1609,7 @@ body.demo #ipad-sidebar { height: calc(100vh - 36px); }
 <div class="set-sec-label">On our card</div>
 <div class="set-list">
   <div class="set-item" style="cursor:default;gap:10px"><span>Someone else on the card<small>Their charges get a checkbox on Add expense and their own total</small></span><input id="set-person" type="text" placeholder="Name" style="width:130px;font-family:inherit;font-size:16px;padding:8px 10px;border:1.5px solid var(--border);border-radius:var(--radius-sm);background:var(--surface2);color:var(--text)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}" onchange="setCardPerson(this.value)"></div>
+  <div class="set-item" id="set-person-budget-row" style="cursor:default;gap:10px"><span>Their budget each card cycle<small>Shows on their card page as money left (25th–24th). Leave blank for none</small></span><input id="set-person-budget" type="text" inputmode="decimal" placeholder="$0" style="width:130px;font-family:inherit;font-size:16px;padding:8px 10px;border:1.5px solid var(--border);border-radius:var(--radius-sm);background:var(--surface2);color:var(--text)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}" onchange="setCardPersonBudget(this.value)"></div>
 </div>
 <div class="set-sec-label">Show someone</div>
 <div class="set-list">
@@ -1924,7 +1925,7 @@ async function showScreen(id) {
     updateSyncBadge();
     
     document.getElementById('set-budget').value = config.budget || '';
-    var _sp = document.getElementById('set-person'); if (_sp) _sp.value = config.cardPerson || '';
+    var _sp = document.getElementById('set-person'); if (_sp) _sp.value = config.cardPerson || ''; var _sb = document.getElementById('set-person-budget'); if (_sb) _sb.value = _cardBudget() ? String(_cardBudget()) : ''; var _sbr = document.getElementById('set-person-budget-row'); if (_sbr) _sbr.style.display = config.cardPerson ? '' : 'none';
     document.getElementById('set-names').value = (config.names || []).join('\n');
     // Populate CC cycle dates
     var _toDateInput = function(d) { return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); };
@@ -2095,9 +2096,22 @@ function renderAddPerson() {
   w.style.display = show ? '' : 'none'; if (!show) addPerson = false;
   if (c) c.checked = addPerson; if (l) l.textContent = n + '\u2019s';
 }
+function _cardBudget() { var b = config && Number(config.cardPersonBudget); return b > 0 ? b : 0; }
+function _personBudgetText(amt) { var b = _cardBudget(); if (!b) return ''; var f = function(n) { return '$' + n.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 }); }; return ' of ' + f(b) + (amt > b ? ' \u00b7 ' + f(Math.round((amt - b) * 100) / 100) + ' over' : ''); }
+async function setCardPersonBudget(v) {
+  if (!record) return; if (!record.config) record.config = {};
+  var n = parseFloat(String(v || '').replace(/[$,\s]/g, ''));
+  if (n > 0) record.config.cardPersonBudget = Math.round(n * 100) / 100; else delete record.config.cardPersonBudget;
+  config = record.config; await cloudSet(record);
+  var el = document.getElementById('set-person-budget'); if (el) el.value = _cardBudget() ? String(_cardBudget()) : '';
+  toast(_cardBudget() ? 'Budget set: $' + _cardBudget().toLocaleString('en-US') + ' each card cycle' : 'No budget');
+  try { updateCCBalanceCard(); } catch (e) {}
+  try { renderSidebarGlance(); } catch (e) {}
+}
 async function setCardPerson(v) {
   if (!record) return; if (!record.config) record.config = {}; v = String(v || '').trim();
   if (v) record.config.cardPerson = v; else delete record.config.cardPerson; config = record.config;
+  var _sbr = document.getElementById('set-person-budget-row'); if (_sbr) _sbr.style.display = v ? '' : 'none';
   await cloudSet(record); toast(v ? v + ' gets a checkbox on Add expense' : 'Turned off');
 }
 function renderAddPending() {
@@ -3211,6 +3225,7 @@ function calcMin() { var f = document.getElementById('calc-float'); var m = f.cl
 // ═══ v4.6.4: VERSION HISTORY (Settings › Version history) ══════════════════
 // Newest first. Plain words, no household figures (this file is public).
 var VERSION_HISTORY = [
+  ['v4.13.2', 'Dec 19, 2026', ['A budget for the other person on the card, set in Settings › On our card. It follows the card cycle and shows on their card page as money left, and next to their total on the Balance card check and the iPad sidebar. It doesn\u2019t change your own budgets.']],
   ['v4.13.1', 'Dec 19, 2026', ['A small companion page for the other person on the card (hearth.stillwater.place/charli/): their total this card cycle, recent charges, and a quick way to add a charge with a PIN. What they add shows up here as a pending card charge marked theirs.']],
   ['v4.13.0', 'Dec 19, 2026', ['Someone else on the card: name them in Settings and their card charges get a checkbox on Add expense and the Edit sheet. Their total shows on the Balance card check, in History (its own filter and each card cycle) and in the iPad sidebar. Their charges still count in your budgets.']],
   ['v4.12.0', 'Dec 16, 2026', ['New: a Planning tab. Add a big expense coming up (a medical bill, a trip, a house project) and see how it gets paid: the HSA, savings funds by that date, and room in checking above the floor. It also shows how much room checking has each month, ways to close any gap, and can add the plan to the forecast.']],
@@ -6982,7 +6997,7 @@ async function refreshBalance() {
 
 // Current billing cycle: March 13 – April 11 (will be configurable later)
 // ── APP VERSION ─────────────────────────────────────────────────────────────
-var APP_VERSION = 'v4.13.1';
+var APP_VERSION = 'v4.13.2';
 
 // ── QUOTE OF THE DAY ─────────────────────────────────────────────────────────
 var DAILY_QUOTES = [
@@ -7123,7 +7138,7 @@ function getCCAppTotal() {
 function updateCCBalanceCard() {
   var appTotal = getCCAppTotal();
   try { var _pr = document.getElementById('cc-person-row'), _pn = _cardPerson();
-    if (_pr) { if (_pn) { var _ps = _personSpend(CC_CYCLE_START, CC_CYCLE_END); _pr.style.display = 'flex'; document.getElementById('cc-person-lbl').textContent = _pn + ' this cycle'; document.getElementById('cc-person-amt').textContent = '$' + _ps.amt.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + (_ps.n ? ' (' + _ps.n + ')' : ''); } else _pr.style.display = 'none'; } } catch (e) {}
+    if (_pr) { if (_pn) { var _ps = _personSpend(CC_CYCLE_START, CC_CYCLE_END); _pr.style.display = 'flex'; document.getElementById('cc-person-lbl').textContent = _pn + ' this cycle'; document.getElementById('cc-person-amt').textContent = '$' + _ps.amt.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + _personBudgetText(_ps.amt) + (_ps.n ? ' (' + _ps.n + ')' : ''); } else _pr.style.display = 'none'; } } catch (e) {}
   // Find next CC payment dynamically from projection
   var today = new Date(); today.setHours(0,0,0,0);
   var nextCCEvent = (balProjection || []).find(function(e) {
@@ -8412,7 +8427,7 @@ function renderSidebarGlance() {
   [getQuarterKeyForDate(CC_CYCLE_START), getQuarterKeyForDate(CC_CYCLE_END)].filter(function(k, i, a) { return a.indexOf(k) === i; }).forEach(function(k) { loadEntries(k).forEach(function(e) { var d = new Date(e.ts); if (d >= CC_CYCLE_START && d <= CC_CYCLE_END && e.pending && _isCardEntry(e)) { pend += e.amt; pn++; } }); });
   var nextPay = (getScheduledEvents() || []).filter(function(e) { return e.type === 'cc' && e.date >= today; })[0];
   var nextAmt = nextPay ? (nextPay.fixedAmt ? nextPay.amt : forecastCCPayment(nextPay.ccYear, nextPay.ccMonth, nextPay.ccCycleFrom, nextPay.ccCycleTo).amt) : null;
-  rows.push(['screen-history:cycles', 'Card cycle', fmt(cyc) + ' <small>' + mnS[CC_CYCLE_START.getMonth()] + ' ' + CC_CYCLE_START.getDate() + '–' + mnS[CC_CYCLE_END.getMonth()] + ' ' + CC_CYCLE_END.getDate() + '</small>', pn ? pill('ahead', pn + ' pending') : '', (nextPay ? 'Next payment ' + mnS[nextPay.date.getMonth()] + ' ' + nextPay.date.getDate() + ': ' + fmt(nextAmt) : '') + (function() { var ps = _personSpend(CC_CYCLE_START, CC_CYCLE_END); return ps.n ? '<br>' + _cardPerson() + ' this cycle: ' + fmt(ps.amt) : ''; })()]);
+  rows.push(['screen-history:cycles', 'Card cycle', fmt(cyc) + ' <small>' + mnS[CC_CYCLE_START.getMonth()] + ' ' + CC_CYCLE_START.getDate() + '–' + mnS[CC_CYCLE_END.getMonth()] + ' ' + CC_CYCLE_END.getDate() + '</small>', pn ? pill('ahead', pn + ' pending') : '', (nextPay ? 'Next payment ' + mnS[nextPay.date.getMonth()] + ' ' + nextPay.date.getDate() + ': ' + fmt(nextAmt) : '') + (function() { var ps = _personSpend(CC_CYCLE_START, CC_CYCLE_END); return ps.n ? '<br>' + _cardPerson() + ' this cycle: ' + fmt(ps.amt) + _personBudgetText(ps.amt) : ''; })()]);
   // reconcile gap + watch list
   try { var g = cycleGap(); if (Math.abs(g.gap) >= 1) rows.push(['screen-history:cycles', 'Statements vs Hearth', '<span style="color:var(--sun-dim)">' + fmt(g.gap) + '</span>', '', g.base ? 'Since you started fresh' : 'Since April · reconcile Friday']); } catch (e) {}
   var w = getWatchItems().filter(function(i) { return i.status === 'charging' || i.status === 'again'; });

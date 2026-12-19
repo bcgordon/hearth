@@ -16,7 +16,7 @@ This repo is **public**. Never commit household data, codes, balances, income fi
 beyond the publishable Supabase key already in `index.html`.
 
 ## Version
-Live: **v4.13.1** (Dec 19, 2026: Charli's card page at /charli/). Bump patch/minor from here unless BC names a version.
+Live: **v4.13.2** (Dec 19, 2026: a budget on Charli's card page). Bump patch/minor from here unless BC names a version.
 
 ## Standing rules
 1. **Propose or mock before building.** Build only after BC says **"build it and ship it"**.
@@ -231,6 +231,10 @@ Live: **v4.13.1** (Dec 19, 2026: Charli's card page at /charli/). Bump patch/min
   entry with `user: person` to `entries[YYYY_Q#]`). The PIN is a bcrypt hash in `card_access` (RLS on, no anon access; never put the
   PIN in the repo); wrong tries go to `card_access_fails`, locked after 20 an hour. Her charges don't reach the Google Sheet, she
   can't edit or delete, and Hearth sees them after a reload (a Hearth save from a stale copy could overwrite one).
+- v4.13.2: **Card person's budget** (`config.cardPersonBudget`, per card cycle, set in Settings › On our card `#set-person-budget`,
+  `setCardPersonBudget`; row hidden with no person; blank = none). `_cardBudget()`, `_personBudgetText(amt)` → " of $X · $Y over" on the
+  Balance `#cc-person-row` and the sidebar card-cycle line. `card_view` also returns `budget` (number or null); `/charli/` shows a bar
+  (green, amber at 90%, red over), "$X left / $X over", "of $Y budget", days to go. Display only: changes no budgets or forecast.
 - The Camry loan is serviced by Royal Credit Union; due on the 3rd from Dec 2026 (the old bill ends Oct 2026).
 - Cycle dates and CC autopay schedule are partly hard-coded in `getScheduledEvents`.
 - Some older views (P&L, quarter tracker) count slightly differently from the dashboard

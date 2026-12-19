@@ -18,14 +18,14 @@
 :root {
   --font: "American Typewriter", "ITC American Typewriter", "Courier Prime", "Courier New", monospace;
   --bg: #e4f2ec; --surface: #f8f1e1; --border: #c9d9cf; --text: #1f3f8f; --text-3: #6f7a6a;
-  --coral: #b3261e; --grass: #2f7d5b; --band: #a6dcc9; --band-ink: #1f2a26;
+  --coral: #b3261e; --grass: #2f7d5b; --sun: #c08a1e; --band: #a6dcc9; --band-ink: #1f2a26;
   --key-bg: linear-gradient(180deg, #b8f0df 0%, #a0d8c8 62%, #88c0b0 100%); --key-ink: #1f2a26;
   --key-rim: #2b2b2b; --key-base: #1e1e1e;
 }
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #1f4339; --surface: #24493f; --border: #3f7567; --text: #f6efe0; --text-3: #a9c4b8;
-    --coral: #ff9d85; --grass: #9fd9b8; --band: #2c5a4e; --band-ink: #f6efe0;
+    --coral: #ff9d85; --grass: #9fd9b8; --sun: #f2c46b; --band: #2c5a4e; --band-ink: #f6efe0;
     --key-bg: linear-gradient(180deg, #f6f0e0 0%, #ebe2cb 70%, #d9cfb5 100%);
     --key-rim: #0f1f1a; --key-base: #0b1612;
   }
@@ -71,6 +71,11 @@ body { min-height: 100vh; padding: env(safe-area-inset-top) 16px calc(24px + env
 .chip.on { background: var(--band); color: var(--band-ink); border-color: var(--key-rim); font-weight: 700; }
 .toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--band);
   color: var(--band-ink); border: 2px solid var(--key-rim); border-radius: 6px; padding: 10px 18px; font-size: 16px; display: none; }
+.bar { margin-top: 14px; height: 14px; border: 1.5px solid var(--key-rim); border-radius: 4px; overflow: hidden; background: var(--bg); }
+.bar i { display: block; height: 100%; width: 0; background: var(--grass); }
+.bar.near i { background: var(--sun); } .bar.over i { background: var(--coral); }
+.bline { display: flex; justify-content: space-between; gap: 8px; margin-top: 8px; font-size: 16px; }
+.bline b.over { color: var(--coral); }
 [hidden] { display: none !important; }
 </style>
 </head>
@@ -94,6 +99,11 @@ body { min-height: 100vh; padding: env(safe-area-inset-top) 16px calc(24px + env
       <div class="label">This card cycle</div>
       <div class="big" id="h-total">$0.00</div>
       <div class="sub" id="h-sub"></div>
+      <div id="h-budget" hidden>
+        <div class="bar" id="h-bar"><i id="h-fill"></i></div>
+        <div class="bline"><b id="h-left"></b><span class="sub" id="h-of"></span></div>
+        <div class="sub" style="margin-top:4px" id="h-days"></div>
+      </div>
     </div>
     <button class="key" onclick="openAdd()">+ Add a charge</button>
     <div class="card" id="h-recent-card">
@@ -197,6 +207,19 @@ function render(j) {
   });
   $('h-total').textContent = money(cur);
   $('h-sub').textContent = n + (n === 1 ? ' charge' : ' charges') + ' · resets on the 25th';
+  var bud = Number(j.budget) || 0;
+  $('h-budget').hidden = !(bud > 0);
+  if (bud > 0) {
+    var left = Math.round((bud - cur) * 100) / 100, pct = Math.max(0, Math.min(100, cur / bud * 100));
+    $('h-fill').style.width = pct + '%';
+    $('h-bar').className = 'bar' + (left < 0 ? ' over' : pct >= 90 ? ' near' : '');
+    $('h-left').textContent = left < 0 ? money(-left) + ' over' : money(left) + ' left';
+    $('h-left').className = left < 0 ? 'over' : '';
+    $('h-of').textContent = 'of ' + money(bud).replace(/\.00$/, '') + ' budget';
+    var today0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    var days = Math.round((end - today0) / 864e5);
+    $('h-days').textContent = days <= 1 ? 'Last day of the cycle' : days + ' days to go';
+  }
   $('h-recent').innerHTML = es.length ? es.slice(0, 8).map(function (e) {
     var d = new Date(e.ts).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
     return '<div class="row"><div style="min-width:0"><div class="m">' + esc(e.note || e.cat || 'Charge') + '</div>' +
