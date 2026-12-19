@@ -16,7 +16,7 @@ This repo is **public**. Never commit household data, codes, balances, income fi
 beyond the publishable Supabase key already in `index.html`.
 
 ## Version
-Live: **v4.12.0** (Dec 16, 2026: Planning tab). Bump patch/minor from here unless BC names a version.
+Live: **v4.13.0** (Dec 19, 2026: someone else on the card). Bump patch/minor from here unless BC names a version.
 
 ## Standing rules
 1. **Propose or mock before building.** Build only after BC says **"build it and ship it"**.
