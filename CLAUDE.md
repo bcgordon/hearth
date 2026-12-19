@@ -16,7 +16,7 @@ This repo is **public**. Never commit household data, codes, balances, income fi
 beyond the publishable Supabase key already in `index.html`.
 
 ## Version
-Live: **v4.13.0** (Dec 19, 2026: someone else on the card). Bump patch/minor from here unless BC names a version.
+Live: **v4.13.1** (Dec 19, 2026: Charli's card page at /charli/). Bump patch/minor from here unless BC names a version.
 
 ## Standing rules
 1. **Propose or mock before building.** Build only after BC says **"build it and ship it"**.
@@ -223,6 +223,14 @@ Live: **v4.13.0** (Dec 19, 2026: someone else on the card). Bump patch/minor fro
   `_isPersonEntry`, `_personSpend(from, to)`. Shown: Balance card check `#cc-person-row` (this cycle, taps to the Register
   filter), Register chip `person` with a month total, Card cycle view "Of which <name>'s", sidebar card-cycle line. Display only:
   their charges still count everywhere else. (Older entries from April carry an unused `user` field for Brian/Heidi/Charli.)
+- v4.13.1: **`/charli/`** (`charli/index.html`): a standalone page for the card person, no household code in it. PIN keypad (the PIN is
+  remembered in that phone's `localStorage`, `charli_card_pin`), this cycle's total (25th–24th) and count, recent charges, last cycle,
+  "+ Add a charge" (Amount, Where, chips → Groceries / Meals / Coffee & treats / Shopping / Gas & transit / Entertainment / Other, Date).
+  It calls only two Supabase RPCs with the anon key: `card_view(p_pin)` → `{person, entries}` (their cc/credit entries, last 100 days) and
+  `card_add(p_pin, p_amt, p_note, p_cat, p_date)` (validates amount ≤ 2000, category, date within −45/+1 days; appends a pending `cc`
+  entry with `user: person` to `entries[YYYY_Q#]`). The PIN is a bcrypt hash in `card_access` (RLS on, no anon access; never put the
+  PIN in the repo); wrong tries go to `card_access_fails`, locked after 20 an hour. Her charges don't reach the Google Sheet, she
+  can't edit or delete, and Hearth sees them after a reload (a Hearth save from a stale copy could overwrite one).
 - The Camry loan is serviced by Royal Credit Union; due on the 3rd from Dec 2026 (the old bill ends Oct 2026).
 - Cycle dates and CC autopay schedule are partly hard-coded in `getScheduledEvents`.
 - Some older views (P&L, quarter tracker) count slightly differently from the dashboard
