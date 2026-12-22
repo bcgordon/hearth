@@ -238,6 +238,10 @@ textarea { resize: none; }
 .updbar .upd-go { padding: 8px 16px; background: var(--coral); color: #fff; border: 1.5px solid var(--coral); }
 .updbar .upd-x { padding: 6px 10px; background: none; border: none; color: var(--text-3); font-size: 22px; line-height: 1; }
 @media (min-width: 769px) { .updbar { bottom: 24px; } }
+#saveBar { position: fixed; left: 50%; top: max(env(safe-area-inset-top), 12px); transform: translateX(-50%); z-index: 10001; display: flex; align-items: center; gap: 12px; width: calc(100% - 24px); max-width: 520px; box-sizing: border-box; padding: 12px 14px; background: var(--surface); color: var(--text); border: 2px solid var(--coral); border-radius: 12px; font-size: 16px; line-height: 1.35; }
+#saveBar span { flex: 1; min-width: 0; }
+#saveBar b { color: var(--coral); }
+#saveBar button { flex: none; font-family: inherit; font-size: 16px; font-weight: 600; cursor: pointer; padding: 9px 16px; background: var(--coral); color: var(--surface); border: none; border-radius: var(--radius-pill); }
 .setup-hint { font-size: 17px; color: var(--text-3); margin-top: 4px; font-style: italic; }
 
 
@@ -1627,6 +1631,7 @@ body.demo #ipad-sidebar { height: calc(100vh - 36px); }
 </div>
 <div class="set-sec-label">Account</div>
 <div class="set-list">
+  <button class="set-item" onclick="codeOpen()"><span>Change code<small>A new household code for every device</small></span><span class="val">&rsaquo;</span></button>
   <button class="set-item" onclick="updNow()"><span>Check for update<small>Hearth <span id="settings-version"></span></small></span><span class="val">&rsaquo;</span></button>
   <button class="set-item" onclick="showScreen('screen-versions')"><span>Version history<small>What changed in each update</small></span><span class="val">&rsaquo;</span></button>
 </div>
@@ -1637,6 +1642,25 @@ body.demo #ipad-sidebar { height: calc(100vh - 36px); }
 </div><!-- /ipad-content -->
 </div><!-- /app -->
 <div id="toast"></div>
+
+<div id="code-modal" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,0.45);align-items:center;justify-content:center;padding:20px" role="dialog" aria-label="Change code">
+  <div style="background:var(--surface);border-radius:16px;padding:22px 20px;width:100%;max-width:420px;box-sizing:border-box;max-height:100%;overflow:auto;font-size:16px;line-height:1.45;color:var(--text-2)">
+    <div id="code-ask">
+      <div style="font-size:19px;font-weight:700;color:var(--text);margin-bottom:8px">Change code</div>
+      <p style="margin:0 0 10px"><b>First, open Hearth on every device</b> and check that Settings says <span id="code-ver"></span> or newer.</p>
+      <p style="margin:0 0 14px">Then pick a code of 12 characters or more. Three or four words work well. Capitals count.</p>
+      <input id="code-new" type="text" autocapitalize="none" autocorrect="off" autocomplete="off" spellcheck="false" maxlength="30" placeholder="New code" aria-label="New code" onkeydown="if(event.key==='Enter')codeSave()" style="width:100%;box-sizing:border-box;font-size:20px;padding:12px 14px;border:1.5px solid var(--border);border-radius:10px;background:var(--surface2);color:var(--text);font-family:inherit">
+      <p id="code-new-err" class="err" style="margin:8px 0 0"></p>
+      <div style="display:flex;gap:10px;margin-top:16px"><button onclick="codeClose()" style="flex:1;padding:12px;font-size:16px;border:1.5px solid var(--border);border-radius:10px;background:var(--surface2);color:var(--text-2);cursor:pointer;font-family:inherit;">Cancel</button><button id="code-go" onclick="codeSave()" style="flex:2;padding:12px;font-size:16px;border:none;border-radius:10px;background:var(--coral);color:var(--surface);cursor:pointer;font-family:inherit;font-weight:600">Change code</button></div>
+    </div>
+    <div id="code-done" style="display:none">
+      <div style="font-size:19px;font-weight:700;color:var(--text);margin-bottom:8px">Code changed</div>
+      <p id="code-shown" style="margin:0 0 12px;font-size:20px;font-weight:700;color:var(--text);overflow-wrap:anywhere"></p>
+      <p style="margin:0 0 16px">Write it down, then type it once on each of your other devices. The old code doesn&rsquo;t work any more. Card PINs stay the same.</p>
+      <button onclick="codeClose()" style="width:100%;flex:1;padding:12px;font-size:16px;border:1.5px solid var(--border);border-radius:10px;background:var(--surface2);color:var(--text-2);cursor:pointer;font-family:inherit;">Done</button>
+    </div>
+  </div>
+</div>
 
 <div id="amt-modal" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,0.45);align-items:flex-end;justify-content:center;padding-bottom:env(safe-area-inset-bottom)">
   <div style="background:var(--surface);border-radius:16px 16px 0 0;padding:24px 20px 32px;width:100%;max-width:480px;box-sizing:border-box;">
@@ -1873,28 +1897,82 @@ const SB_URL = 'https://kwjbmjpbcyapebduokmj.supabase.co';
 const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imt3amJtanBiY3lhcGViZHVva21qIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzU4NTM5MzEsImV4cCI6MjA5MTQyOTkzMX0.6ysxt-g27fLxc5aWZY3jfcP8kBiLipo2WudfY9Uw9Ik';
 const SB_HEADERS = { 'Content-Type': 'application/json', 'apikey': SB_KEY, 'Authorization': 'Bearer ' + SB_KEY };
 
-function codeKey() { return btoa(unescape(encodeURIComponent(householdCode))).replace(/[^a-zA-Z0-9]/g,'').slice(0,40); }
+function _keyOf(code) { return btoa(unescape(encodeURIComponent(code))).replace(/[^a-zA-Z0-9]/g,'').slice(0,40); }
+function codeKey() { return _keyOf(householdCode); }
+
+// v4.14.0: the household is opened and saved by its code through three database functions, never the table itself.
+async function _door(fn, body) {
+  const r = await fetch(`${SB_URL}/rest/v1/rpc/${fn}`, { method: 'POST', headers: SB_HEADERS, body: JSON.stringify(body) });
+  if (!r.ok) throw new Error(fn + ' ' + r.status);
+  return r.json();
+}
+let doorState = ''; // how the last open went: ok, none (no such code), moved (the code was changed), offline
 
 async function cloudGet() {
   if (demoMode) return demoRecord;
   try {
-    const r = await fetch(`${SB_URL}/rest/v1/households?code=eq.${encodeURIComponent(codeKey())}&select=data`, { headers: SB_HEADERS });
-    if (!r.ok) return null;
-    const rows = await r.json();
-    return rows.length ? rows[0].data : null;
-  } catch(e) { return null; }
+    const got = await _door('household_open', { p_code: codeKey() });
+    doorState = !got ? 'none' : got.moved ? 'moved' : 'ok';
+    if (doorState === 'moved' && record) saveBar('moved');
+    return (got && got.data) || null;
+  } catch(e) { doorState = 'offline'; return null; }
 }
 
 async function cloudSet(data) {
   if (demoMode) { demoRecord = data; return true; } // demo: kept in memory only, never sent
-  try {
-    const r = await fetch(`${SB_URL}/rest/v1/households`, {
-      method: 'POST',
-      headers: { ...SB_HEADERS, 'Prefer': 'resolution=merge-duplicates' },
-      body: JSON.stringify({ code: codeKey(), data, updated_at: new Date().toISOString() })
-    });
-    return r.ok;
-  } catch(e) { return false; }
+  let ok = false;
+  try { ok = (await _door('household_save', { p_code: codeKey(), p_data: data })) === true; } catch(e) {}
+  if (!ok) { _saveFail = Date.now(); saveBar('failed'); }
+  return ok;
+}
+
+// Stays up until it's pressed, so a change that didn't save is never missed.
+let _saveFail = 0;
+function saveBar(kind) {
+  var el = document.getElementById('saveBar');
+  if (el && el.dataset.kind === 'moved') return;
+  if (!el) { el = document.createElement('div'); el.id = 'saveBar'; el.setAttribute('role', 'alert'); document.body.appendChild(el); }
+  el.dataset.kind = kind;
+  el.innerHTML = kind === 'moved'
+    ? '<span><b>The household code was changed.</b> Nothing saves here until you type the new one.</span><button>Type it</button>'
+    : '<span><b>Not saved.</b> Your last change didn\u2019t go through. Check your connection, then make it again.</span><button>OK</button>';
+  el.querySelector('button').onclick = function() { el.remove(); if (kind === 'moved') { clearRememberMe(); doLock(); } };
+}
+
+// ── CHANGE THE HOUSEHOLD CODE ─────────────────────────────────────────────
+function codeOpen() {
+  if (demoMode) { toast('Not in demo mode'); return; }
+  document.getElementById('code-ver').textContent = APP_VERSION; document.getElementById('code-new').value = ''; hideErr('code-new-err');
+  document.getElementById('code-ask').style.display = ''; document.getElementById('code-done').style.display = 'none';
+  document.getElementById('code-modal').style.display = 'flex';
+}
+function codeClose() { document.getElementById('code-modal').style.display = 'none'; }
+async function codeSave() {
+  var btn = document.getElementById('code-go'), code = document.getElementById('code-new').value.trim(), say = function(m) { showErr('code-new-err', m); };
+  if (btn.disabled) return;
+  if (code.length < 12) { say('Make it 12 characters or more. Three or four words work well.'); return; }
+  if (new Set(code.toLowerCase()).size < 6) { say('That one is too easy to guess. Mix it up more.'); return; }
+  var was = codeKey(), now = _keyOf(code), got = '';
+  if (was === now) { say('That\u2019s the code you have now.'); return; }
+  btn.disabled = true; hideErr('code-new-err');
+  try { got = await _door('household_recode', { p_code: was, p_new: now }); } catch (e) {}
+  if (got !== 'ok' && got !== 'short') { // the answer can get lost on the way back: look before saying it didn't work
+    try {
+      var o = await _door('household_open', { p_code: was }), n = await _door('household_open', { p_code: now });
+      if (o && o.moved && n && n.data) got = 'ok'; else if (o && o.moved) got = 'moved'; else if (!got) got = 'again';
+    } catch (e) { got = ''; }
+  }
+  btn.disabled = false;
+  if (got === 'ok') {
+    householdCode = code;
+    if (localStorage.getItem('hearth_remember_code')) saveRememberMe(code);
+    document.getElementById('code-shown').textContent = code;
+    document.getElementById('code-ask').style.display = 'none'; document.getElementById('code-done').style.display = '';
+    return;
+  }
+  if (got === 'moved') { codeClose(); saveBar('moved'); return; }
+  say(got === 'short' ? 'Make it a little longer.' : got === 'taken' ? 'Pick a different one.'
+    : got === 'again' || got === 'missing' ? 'It didn\u2019t change. Try again.' : 'Can\u2019t reach Hearth, so it may not have changed. Check your connection and press Change code again.');
 }
 
 let record = null;
@@ -1938,6 +2016,7 @@ async function showScreen(id) {
 }
 
 function toast(msg) {
+  if (Date.now() - _saveFail < 1500) return; // "Saved" right after a save that failed would be wrong
   const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('show');
   setTimeout(() => t.classList.remove('show'), 2200);
 }
@@ -1976,7 +2055,7 @@ async function tryUnlock() {
   showErr('code-err', 'Looking up household…', true);
   const data = await cloudGet();
   if (!data || !data.config) {
-    showErr('code-err', 'No household found with that code');
+    showErr('code-err', doorState === 'moved' ? 'The code was changed. Type the new one.' : doorState === 'offline' ? 'Can\u2019t reach Hearth. Check your connection and try again.' : 'No household found with that code');
     householdCode = ''; return;
   }
   record = data;
@@ -3225,6 +3304,7 @@ function calcMin() { var f = document.getElementById('calc-float'); var m = f.cl
 // ═══ v4.6.4: VERSION HISTORY (Settings › Version history) ══════════════════
 // Newest first. Plain words, no household figures (this file is public).
 var VERSION_HISTORY = [
+  ['v4.14.0', 'Dec 22, 2026', ['Change code: a new household code, in Settings › Account. Each device asks for it once. And if a change doesn\u2019t save, Hearth now says so at the top of the screen and keeps saying so until you press OK.']],
   ['v4.13.2', 'Dec 19, 2026', ['A budget for the other person on the card, set in Settings › On our card. It follows the card cycle and shows on their card page as money left, and next to their total on the Balance card check and the iPad sidebar. It doesn\u2019t change your own budgets.']],
   ['v4.13.1', 'Dec 19, 2026', ['A small companion page for the other person on the card (hearth.stillwater.place/charli/): their total this card cycle, recent charges, and a quick way to add a charge with a PIN. What they add shows up here as a pending card charge marked theirs.']],
   ['v4.13.0', 'Dec 19, 2026', ['Someone else on the card: name them in Settings and their card charges get a checkbox on Add expense and the Edit sheet. Their total shows on the Balance card check, in History (its own filter and each card cycle) and in the iPad sidebar. Their charges still count in your budgets.']],
@@ -6997,7 +7077,7 @@ async function refreshBalance() {
 
 // Current billing cycle: March 13 – April 11 (will be configurable later)
 // ── APP VERSION ─────────────────────────────────────────────────────────────
-var APP_VERSION = 'v4.13.2';
+var APP_VERSION = 'v4.14.0';
 
 // ── QUOTE OF THE DAY ─────────────────────────────────────────────────────────
 var DAILY_QUOTES = [

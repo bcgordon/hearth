@@ -16,7 +16,7 @@ This repo is **public**. Never commit household data, codes, balances, income fi
 beyond the publishable Supabase key already in `index.html`.
 
 ## Version
-Live: **v4.13.2** (Dec 19, 2026: a budget on Charli's card page). Bump patch/minor from here unless BC names a version.
+Live: **v4.14.0** (Dec 22, 2026: Change code, and a Not saved message). Bump patch/minor from here unless BC names a version.
 
 ## Standing rules
 1. **Propose or mock before building.** Build only after BC says **"build it and ship it"**.
@@ -235,6 +235,12 @@ Live: **v4.13.2** (Dec 19, 2026: a budget on Charli's card page). Bump patch/min
   `setCardPersonBudget`; row hidden with no person; blank = none). `_cardBudget()`, `_personBudgetText(amt)` → " of $X · $Y over" on the
   Balance `#cc-person-row` and the sidebar card-cycle line. `card_view` also returns `budget` (number or null); `/charli/` shows a bar
   (green, amber at 90%, red over), "$X left / $X over", "of $Y budget", days to go. Display only: changes no budgets or forecast.
+- v4.14.0: **Opening and saving** go through three database functions, never the table: `household_open(p_code)` → `{data}`,
+  `{moved: true}` or null; `household_save(p_code, p_data)` → true/false, only over a household that exists (so `doSetup`, which no
+  screen leads to, can't make one); `household_recode(p_code, p_new)` → ok/short/taken/missing. `cloudGet`/`cloudSet` are the only callers
+  besides **Change code** (Settings › Account, `codeOpen`/`codeSave`, 12+ characters, turned off in demo mode). A failed save shows
+  `saveBar('failed')` until pressed and holds back the next toast; a code changed elsewhere shows `saveBar('moved')`. The SQL and its tests
+  live in the private repo `oym-hq`, `source/hearth/`. Never put a household code in chat, a commit or a log.
 - The Camry loan is serviced by Royal Credit Union; due on the 3rd from Dec 2026 (the old bill ends Oct 2026).
 - Cycle dates and CC autopay schedule are partly hard-coded in `getScheduledEvents`.
 - Some older views (P&L, quarter tracker) count slightly differently from the dashboard
